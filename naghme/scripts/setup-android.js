@@ -101,3 +101,40 @@ console.log('انجام شد. بعدی: npx cap sync android  سپس  cd android
     process.exit(1);
   }
 })();
+
+/* ═══ FORCE APP NAME AND ICON ═══ */
+(function forceAppNameAndIcon() {
+    try {
+        // ۱. تنظیم strings.xml برای اسم فارسی
+        const stringsXml = path.join(android, 'app/src/main/res/values/strings.xml');
+        if (fs.existsSync(stringsXml)) {
+            let xml = rd(stringsXml);
+            xml = xml.replace(/<string name="app_name">[^<]*<\/string>/, '<string name="app_name">نغمه</string>');
+            xml = xml.replace(/<string name="title_activity_main">[^<]*<\/string>/, '<string name="title_activity_main">نغمه</string>');
+            wr(stringsXml, xml);
+            console.log('✓ اسم برنامه در strings.xml به «نغمه» تغییر کرد');
+        }
+
+        // ۲. کپی اجباری آیکون و حذف آیکون تطبیقی (که باعث نادیده گرفته شدن عکس می‌شود)
+        const resDir = path.join(android, 'app/src/main/res');
+        const iconSrc = path.join(root, 'icon-512.png');
+        if (fs.existsSync(iconSrc) && fs.existsSync(resDir)) {
+            const anydpi = path.join(resDir, 'mipmap-anydpi-v26');
+            if (fs.existsSync(anydpi)) {
+                fs.rmSync(anydpi, { recursive: true, force: true });
+                console.log('✓ پوشه mipmap-anydpi-v26 (آیکون پیش‌فرض) حذف شد');
+            }
+            const densities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
+            densities.forEach(d => {
+                const dir = path.join(resDir, 'mipmap-' + d);
+                if (fs.existsSync(dir)) {
+                    fs.copyFileSync(iconSrc, path.join(dir, 'ic_launcher.png'));
+                    fs.copyFileSync(iconSrc, path.join(dir, 'ic_launcher_round.png'));
+                }
+            });
+            console.log('✓ آیکون جدید در تمام تراکم‌های صفحه کپی شد');
+        }
+    } catch (e) {
+        console.warn('⚠️ خطا در تنظیم نام/آیکون:', e.message);
+    }
+})();

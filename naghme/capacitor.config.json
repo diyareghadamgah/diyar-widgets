@@ -2,6 +2,10 @@
   "appId": "ir.diyareghadamgah.naghme",
   "appName": "نغمه",
   "webDir": "www",
-  "server": { "androidScheme": "https" },
-  "android": { "allowMixedContent": true }
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
 }
