@@ -322,7 +322,7 @@ async function loadIPTV(force=false){
   if(!IPTV.favLoaded){try{IPTV.favorites=await kvGet('iptvFav')||[]}catch{IPTV.favorites=[]}IPTV.favLoaded=true}
   try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
   const fetchTextWithTimeout=async requestUrl=>{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
    try{
     const response=await fetch(requestUrl,{cache:'no-store',signal:controller.signal});
     if(!response.ok){const detail=(await response.text()).slice(0,240).trim();throw new Error('HTTP '+response.status+(detail?' — '+detail:''))}
@@ -905,7 +905,7 @@ async function loadIPTVCountry(code){
   if(isIPTVNative()&&window.NaghmeVideoPlayer&&typeof window.NaghmeVideoPlayer.fetchText==='function'){
    const result=await window.NaghmeVideoPlayer.fetchText(url);text=result.text;
   }else{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
    try{const response=await fetch(iptvPlaylistProxyUrl(url),{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('HTTP '+response.status);text=await response.text()}
    finally{clearTimeout(timer)}
   }
