@@ -14,7 +14,8 @@ function buildProxyUrl(originalUrl) {
 // This also proxies the audio segments, avoiding the legacy HTTP :1935 stream in WebView.
 function buildIribWorkerUrl(station) {
     const id = String(station && station.stationuuid || '').replace(/^irib-/, '');
-    const slug = id === 'radio-iran' ? 'radioiran' : id;
+    // Worker routes use compact Telewebion radio slugs (radioiran, radiojavan, radiopayam, ...).
+    const slug = id.replace(/-/g, '');
     return 'https://diyar-widgets.diyareghadamgah.workers.dev/' + encodeURIComponent(slug) + '/720p';
 }
 let radioHlsLoader=null;
