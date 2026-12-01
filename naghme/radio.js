@@ -113,7 +113,7 @@ function render(){updateCustomFilterBtn();
  renderCustomSettings();
 }
 async function stopCurrent(){
- state.playToken++;const a=audio();if(a){a.pause();a.removeAttribute('src');try{a.load()}catch{}}
+ state.playToken++;state.playPending=false;const a=audio();if(a){a.pause();a.removeAttribute('src');try{a.load()}catch{}}
  if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
  if(nativeRadio()){try{await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] native stop',e)}try{await window.NaghmeLibraryVideo.visible(false)}catch{}}
  state.nativePlaying=false;
