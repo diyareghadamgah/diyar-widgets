@@ -92,7 +92,26 @@ const TELEWEBION_HOST = /(^|\.)telewebion\.(ir|net|com)$/i;
 const RADIO_JAVAN_HOST = "radio.sr-api.ir";
 const IRANSEDA_HOST = /(^|\.)cdn[0-9]\.iranseda\.ir$/i;
 const IRAN_RADIO_SOURCES = {
+  // Keep the original, working IranSeda source for every IRIB station.
+  // The Worker relays the non-standard HTTP/1935 HLS over HTTPS and rewrites its segments.
   radioiran: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-iran/playlist.m3u8",
+  radiojavan: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8",
+  radiopayam: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8",
+  radiotehran: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-tehran/playlist.m3u8",
+  radiovarzesh: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-varzesh/playlist.m3u8",
+  radioava: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-ava/playlist.m3u8",
+  radioquran: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-quran/playlist.m3u8",
+  radiofarhang: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-farhang/playlist.m3u8",
+  radiosalamat: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-salamat/playlist.m3u8",
+  radioeghtesad: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-eghtesad/playlist.m3u8",
+  radiomaaref: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-maaref/playlist.m3u8",
+  radiogoftogoo: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-goftogoo/playlist.m3u8",
+  radionamayesh: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-namayesh/playlist.m3u8",
+  radiosaba: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-saba/playlist.m3u8",
+  radioziarat: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-ziarat/playlist.m3u8",
+  radiotelavat: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-telavat/playlist.m3u8",
+  radiotartil: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-tartil/playlist.m3u8",
+  radiomonasebati: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-monasebati/playlist.m3u8",
 };
 
 /**
