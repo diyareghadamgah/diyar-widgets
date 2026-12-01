@@ -177,16 +177,23 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
   }else{
    let url=playbackUrl;if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
    a.pause();if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
-   if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
-    const Hls=await loadRadioHls();if(token!==state.playToken)return;
-    if(!Hls.isSupported())throw Error('این دستگاه پخش HLS را پشتیبانی نمی‌کند');
-    const h=new Hls({enableWorker:true,lowLatencyMode:false});window.__naghmeRadioHls=h;h.loadSource(url);h.attachMedia(a);
-    await new Promise((resolve,reject)=>{
-     let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);fn(v)};
-     const timeout=setTimeout(()=>finish(reject,Error('مهلت اتصال HLS تمام شد')),18000);
-     h.on(Hls.Events.MANIFEST_PARSED,()=>{if(token!==state.playToken||window.__naghmeRadioHls!==h)return finish(reject,Error('درخواست پخش جایگزین شد'));finish(resolve)});
-     h.on(Hls.Events.ERROR,(_,d)=>{if(token===state.playToken&&window.__naghmeRadioHls===h&&d.fatal)finish(reject,Error(d.details||'خطای HLS'))});
-    });
+   if(isHls){
+    // Android WebViews may claim native HLS support but still reject an HLS URL.
+    // Prefer hls.js/MSE whenever available; use native HLS only as a true fallback.
+    let Hls=null;
+    try{Hls=await loadRadioHls()}catch(e){console.warn('[NaghmeRadio] hls.js unavailable; checking native HLS',e)}
+    if(token!==state.playToken)return;
+    if(Hls&&Hls.isSupported()){
+     const h=new Hls({enableWorker:true,lowLatencyMode:false});window.__naghmeRadioHls=h;
+     await new Promise((resolve,reject)=>{
+      let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);fn(v)};
+      const timeout=setTimeout(()=>finish(reject,Error('مهلت اتصال HLS تمام شد')),18000);
+      h.on(Hls.Events.MANIFEST_PARSED,()=>{if(token!==state.playToken||window.__naghmeRadioHls!==h)return finish(reject,Error('درخواست پخش جایگزین شد'));finish(resolve)});
+      h.on(Hls.Events.ERROR,(_,d)=>{if(token===state.playToken&&window.__naghmeRadioHls===h&&d.fatal)finish(reject,Error(d.details||'خطای HLS'))});
+      h.loadSource(url);h.attachMedia(a);
+     });
+    }else if(a.canPlayType('application/vnd.apple.mpegurl')){a.src=url;a.load()}
+    else throw Error('این دستگاه پخش HLS را پشتیبانی نمی‌کند');
    }else{a.src=url;a.load()}
    if(token!==state.playToken)return;await a.play();if(token!==state.playToken){a.pause();return}
   }
