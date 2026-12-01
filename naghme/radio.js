@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s);
 const API=['https://de1.api.radio-browser.info/json','https://de2.api.radio-browser.info/json','https://all.api.radio-browser.info/json'];
 const IRIB=[['radio-iran','رادیو ایران','radio-iran'],['radio-javan','رادیو جوان','radio-javan'],['radio-payam','رادیو پیام','radio-payam'],['radio-tehran','رادیو تهران','radio-tehran'],['radio-varzesh','رادیو ورزش','radio-varzesh'],['radio-ava','رادیو آوا','radio-ava'],['radio-quran','رادیو قرآن','radio-quran'],['radio-farhang','رادیو فرهنگ','radio-farhang'],['radio-salamat','رادیو سلامت','radio-salamat'],['radio-eghtesad','رادیو اقتصاد','radio-eghtesad'],['radio-maaref','رادیو معارف','radio-maaref'],['radio-goftogoo','رادیو گفت‌وگو' ,'radio-goftogoo'],['radio-namayesh','رادیو نمایش','radio-namayesh'],['radio-saba','رادیو صبا','radio-saba'],['radio-ziarat','رادیو زیارت','radio-ziarat'],['radio-telavat','رادیو تلاوت','radio-telavat'],['radio-tartil','رادیو ترتیل','radio-tartil'],['radio-monasebati','رادیو مناسبتی','radio-monasebati']].map(([id,name,slug])=>({stationuuid:'irib-'+id,name,country:'ایران',countrycode:'IR',language:'Persian',tags:'صدا و سیما IRIB رادیو ایران فارسی',url:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',url_resolved:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',codec:'HLS',bitrate:0,votes:999999,irib:true}));
-const state={items:[],filter:'all',query:'',loading:false,current:null,favs:[],custom:[],api:0,initialized:false,playToken:0,playPending:false,nativePlaying:false,selectedCustom:[]};
+const state={items:[],filter:'all',query:'',loading:false,current:null,favs:[],custom:[],api:0,initialized:false,playToken:0,nativePlaying:false,selectedCustom:[]};
 function lsGet(key,fallback){try{const v=localStorage.getItem(key);return v===null?fallback:JSON.parse(v)}catch{return fallback}}
 function lsSet(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){console.warn('[NaghmeRadio] storage failed',e);return false}}
 
@@ -113,7 +113,7 @@ function render(){updateCustomFilterBtn();
  renderCustomSettings();
 }
 async function stopCurrent(){
- state.playToken++;state.playPending=false;const a=audio();if(a){a.pause();a.removeAttribute('src');try{a.load()}catch{}}
+ state.playToken++;const a=audio();if(a){a.pause();a.removeAttribute('src');try{a.load()}catch{}}
  if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
  if(nativeRadio()){try{await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] native stop',e)}try{await window.NaghmeLibraryVideo.visible(false)}catch{}}
  state.nativePlaying=false;
@@ -135,10 +135,10 @@ async function play(id){
   if(nativeRadio()){try{
       // [removed wrong-position hook]
     try{await window.NaghmeVideoPlayer.stop()}catch(_){ }state.nativePlaying=false}catch(e){status('توقف پخش ممکن نشد: '+(e.message||e));return}}
-  else{++state.playToken;state.playPending=false;a.pause();}
+  else a.pause();
   $('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.');return;
  }
- const token=++state.playToken;state.playPending=true;
+ const token=++state.playToken;
  await pauseOtherMedia();if(token!==state.playToken)return;
  state.current=s;state.nativePlaying=false;
  const title=$('#radioNowTitle'),meta=$('#radioNowMeta');if(title)title.textContent=s.name;if(meta)meta.textContent=[s.country,s.language].filter(Boolean).join(' • ')||'رادیو اینترنتی';
@@ -154,7 +154,7 @@ async function play(id){
             status('در حال پخش زنده (Native)');
             const toggleBtn = document.getElementById('radioPlayToggle');
             if (toggleBtn) toggleBtn.textContent = 'Ⅱ';
-            state.nativePlaying = true;state.playPending=false;
+            state.nativePlaying = true;
             return;
         } catch (e) {
             console.warn('[Radio] Native failed:', e);
@@ -188,13 +188,12 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
      h.on(Hls.Events.ERROR,(_,d)=>{if(token===state.playToken&&window.__naghmeRadioHls===h&&d.fatal)finish(reject,Error(d.details||'خطای HLS'))});
     });
    }else{a.src=url;a.load()}
-   if(token!==state.playToken)return;await a.play();if(token!==state.playToken)return
+   if(token!==state.playToken)return;await a.play();if(token!==state.playToken){a.pause();return}
   }
   if(token!==state.playToken)return;
-  state.playPending=false;$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده');countSuccessfulPlay(id);
+  $('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده');countSuccessfulPlay(id);
  }catch(e){
-  if(token!==state.playToken)return;state.playPending=false;state.nativePlaying=false;
-  if(e&&e.name==='AbortError')return;
+  if(token!==state.playToken)return;state.nativePlaying=false;
   if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
   status('خطای پخش: '+(e&&e.message?e.message:'خطای ناشناخته')+' — ایستگاه دیگری را امتحان کن.');$('#radioPlayToggle').textContent='▶';
  }
@@ -208,16 +207,8 @@ async function toggle(){
   else{await window.NaghmeLibraryVideo.resume();state.nativePlaying=true;$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده')}}
   catch(e){status('ادامهٔ پخش ممکن نشد: '+(e.message||e))}return;
  }
- if(state.playPending){
-  ++state.playToken;state.playPending=false;a.pause();
-  if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
-  $('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.');return;
- }
- if(a.paused){
-  const token=++state.playToken;state.playPending=true;
-  try{await a.play();if(token!==state.playToken)return;state.playPending=false;$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده')}
-  catch(e){if(token!==state.playToken)return;state.playPending=false;if(e&&e.name==='AbortError')return;status('پخش ادامه پیدا نکرد: '+(e.message||e))}
- }else{++state.playToken;state.playPending=false;a.pause();$('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.')}
+ if(a.paused){try{await a.play();$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده')}catch(e){status('پخش ادامه پیدا نکرد: '+(e.message||e))}}
+ else{a.pause();$('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.')}
 }
 async function openIranSeda(){
  const url='https://radio.iranseda.ir/radiolist/?VALID=TRUE';
