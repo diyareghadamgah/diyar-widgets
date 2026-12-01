@@ -177,16 +177,27 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
   }else{
    let url=playbackUrl;if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
    a.pause();if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
-   if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
-    const Hls=await loadRadioHls();if(token!==state.playToken)return;
-    if(!Hls.isSupported())throw Error('این دستگاه پخش HLS را پشتیبانی نمی‌کند');
-    const h=new Hls({enableWorker:true,lowLatencyMode:false});window.__naghmeRadioHls=h;h.loadSource(url);h.attachMedia(a);
-    await new Promise((resolve,reject)=>{
-     let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);fn(v)};
-     const timeout=setTimeout(()=>finish(reject,Error('مهلت اتصال HLS تمام شد')),18000);
-     h.on(Hls.Events.MANIFEST_PARSED,()=>{if(token!==state.playToken||window.__naghmeRadioHls!==h)return finish(reject,Error('درخواست پخش جایگزین شد'));finish(resolve)});
-     h.on(Hls.Events.ERROR,(_,d)=>{if(token===state.playToken&&window.__naghmeRadioHls===h&&d.fatal)finish(reject,Error(d.details||'خطای HLS'))});
-    });
+   if(isHls){
+    // Android WebView may claim native HLS support but still reject the Worker playlist
+    // with MEDIA_ERR_SRC_NOT_SUPPORTED. Prefer MSE/Hls.js whenever it is available.
+    let Hls=null;
+    try{Hls=await loadRadioHls()}catch(error){console.warn('[NaghmeRadio] Hls.js load failed',error)}
+    if(token!==state.playToken)return;
+    if(Hls&&Hls.isSupported()){
+     const h=new Hls({enableWorker:true,lowLatencyMode:false});window.__naghmeRadioHls=h;
+     h.loadSource(url);h.attachMedia(a);
+     await new Promise((resolve,reject)=>{
+      let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);fn(v)};
+      const timeout=setTimeout(()=>finish(reject,Error('مهلت اتصال HLS تمام شد')),18000);
+      h.on(Hls.Events.MANIFEST_PARSED,()=>{if(token!==state.playToken||window.__naghmeRadioHls!==h)return finish(reject,Error('درخواست پخش جایگزین شد'));finish(resolve)});
+      h.on(Hls.Events.ERROR,(_,d)=>{if(token===state.playToken&&window.__naghmeRadioHls===h&&d.fatal)finish(reject,Error(d.details||'خطای HLS'))});
+     });
+    }else if(a.canPlayType('application/vnd.apple.mpegurl')){
+     // Native HLS is the fallback for Safari/iOS devices without MediaSource.
+     a.src=url;a.load();
+    }else{
+     throw Error('پخش HLS در این مرورگر پشتیبانی نمی‌شود');
+    }
    }else{a.src=url;a.load()}
    if(token!==state.playToken)return;await a.play();if(token!==state.playToken)return
   }
