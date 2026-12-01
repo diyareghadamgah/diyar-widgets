@@ -188,20 +188,32 @@ async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000
     await writer.close();
 
     const reader = socket.readable.getReader();
-    const received = [];
-    let receivedBytes = 0;
+    const readWithTimeout = async () => {
+      let timer;
+      try {
+        return await Promise.race([
+          reader.read(),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error("IranSeda socket read timed out")), 10_000);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
     let buffer = new Uint8Array(0);
     let headerEnd = -1;
     while (headerEnd < 0) {
-      const part = await reader.read();
+      const part = await readWithTimeout();
       if (part.done) throw new Error("IranSeda closed before sending HTTP headers");
-      receivedBytes += part.value.byteLength;
-      if (receivedBytes > 32_768) throw new Error("IranSeda HTTP headers are too large");
       const merged = new Uint8Array(buffer.byteLength + part.value.byteLength);
       merged.set(buffer);
       merged.set(part.value, buffer.byteLength);
       buffer = merged;
       headerEnd = findHeaderEnd(buffer);
+      if (headerEnd < 0 && buffer.byteLength > 32_768) {
+        throw new Error("IranSeda HTTP headers are too large");
+      }
     }
 
     const headerText = new TextDecoder("latin1").decode(buffer.subarray(0, headerEnd));
@@ -228,17 +240,34 @@ async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000
 
     const bodyParts = [];
     let bodySize = 0;
+    const contentLength = Number(responseHeaders.get("content-length"));
+    const hasContentLength = Number.isSafeInteger(contentLength) && contentLength >= 0;
     if (buffer.byteLength > bodyStart) {
       const firstBody = buffer.subarray(bodyStart);
       bodyParts.push(firstBody);
       bodySize += firstBody.byteLength;
     }
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
+    if (bodySize > maxBytes) throw new Error("IranSeda response exceeded the size limit");
+    // Some IranSeda edges keep the TCP connection open after sending a complete
+    // Content-Length response. Stop at the declared boundary instead of waiting
+    // for EOF, which otherwise makes every HLS manifest appear to time out.
+    while (hasContentLength ? bodySize < contentLength : true) {
+      const part = await readWithTimeout();
+      if (part.done) {
+        if (hasContentLength && bodySize < contentLength) {
+          throw new Error("IranSeda response ended before Content-Length bytes arrived");
+        }
+        break;
+      }
       bodySize += part.value.byteLength;
       if (bodySize > maxBytes) throw new Error("IranSeda response exceeded the size limit");
       bodyParts.push(part.value);
+    }
+    if (hasContentLength && bodySize > contentLength) {
+      const excess = bodySize - contentLength;
+      const last = bodyParts[bodyParts.length - 1];
+      bodyParts[bodyParts.length - 1] = last.subarray(0, last.byteLength - excess);
+      bodySize = contentLength;
     }
     let body = joinBytes(bodyParts, bodySize);
     const transferEncoding = responseHeaders.get("transfer-encoding") || "";
