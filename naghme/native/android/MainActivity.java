@@ -35,6 +35,12 @@ public class MainActivity extends BridgeActivity {
                 settings.setAllowContentAccess(true);
                 settings.setAllowFileAccess(true);
                 settings.setMediaPlaybackRequiresUserGesture(false);
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                // فوکوس خودکار WebView برای دریافت رویدادهای ریموت
+                webView.setFocusable(true);
+                webView.setFocusableInTouchMode(true);
+                webView.requestFocus();
             }
         } catch (Exception e) {
             android.util.Log.e("NaghmeMain", "Failed to enable mixed content", e);
