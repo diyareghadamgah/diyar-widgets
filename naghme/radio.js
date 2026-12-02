@@ -10,14 +10,7 @@ function lsSet(key,value){try{localStorage.setItem(key,JSON.stringify(value));re
 function buildProxyUrl(originalUrl) {
     return 'https://naghme-radio-proxy.diyareghadamgah.workers.dev/?url=' + encodeURIComponent(originalUrl);
 }
-// IRIB radio is served through the HTTPS HLS relay in telewebion-worker.
-// This also proxies the audio segments, avoiding the legacy HTTP :1935 stream in WebView.
-function buildIribWorkerUrl(station) {
-    const id = String(station && station.stationuuid || '').replace(/^irib-/, '');
-    // Worker routes use compact Telewebion radio slugs (radioiran, radiojavan, radiopayam, ...).
-    const slug = id.replace(/-/g, '');
-    return 'https://diyar-widgets.diyareghadamgah.workers.dev/' + encodeURIComponent(slug) + '/720p';
-}
+// IRIB uses Native Player in APK
 let radioHlsLoader=null;
 function loadRadioHls(){
  if(window.Hls)return Promise.resolve(window.Hls);
@@ -143,7 +136,7 @@ async function play(id){
  state.current=s;state.nativePlaying=false;
  const title=$('#radioNowTitle'),meta=$('#radioNowMeta');if(title)title.textContent=s.name;if(meta)meta.textContent=[s.country,s.language].filter(Boolean).join(' • ')||'رادیو اینترنتی';
  const original=s.url_resolved||s.url;
- const playbackUrl=s.irib===true?buildIribWorkerUrl(s):original;
+ 
     // --- NAGHME_NATIVE_RADIO_V2 ---
     // اگر ایستگاه IRIB است یا لینک http:// دارد، از پلیر Native استفاده کن
     if ((s.irib === true || /^http:\/\//i.test(original)) && window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative) {
@@ -164,7 +157,7 @@ async function play(id){
     }
     // --- END NAGHME_NATIVE_RADIO_V2 ---
 if(!original){status('نشانی پخش این ایستگاه موجود نیست.');return}
- const isHls=s.irib===true||/\.m3u8(?:$|[?#])/i.test(playbackUrl)||/\bHLS\b/i.test(s.codec||'');
+ const isHls=s.irib===true||/\.m3u8(?:$|[?#])/i.test(original)||/\bHLS\b/i.test(s.codec||'');
  status('نسخه Native: ' + (window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative ? '✅ فعال' : '❌ غیرفعال') + ' — اتصال به '+s.name+'…');$('#radioPlayToggle').textContent='…';
  try{
   if(nativeRadio()){
@@ -175,7 +168,7 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
    try{await window.NaghmeLibraryVideo.visible(false)}catch{}
    state.nativePlaying=true;
   }else{
-   let url=playbackUrl;if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
+   let url=original;if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
    a.pause();if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
    if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
     const Hls=await loadRadioHls();if(token!==state.playToken)return;
