@@ -113,7 +113,8 @@ async function stopCurrent(){
 }
 function nativeRadio(){return false} // Radio always uses its dedicated HTMLAudioElement; the native video overlay is not an audio player.
 async function pauseOtherMedia(){
- try{if(window.NaghmeLibraryVideo&&window.NaghmeLibraryVideo.isNative)await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] stop library video',e)}
+ try{if(window.NaghmeVideoPlayer&&window.NaghmeVideoPlayer.isNative&&window.NaghmeVideoPlayer.stop)await window.NaghmeVideoPlayer.stop()}catch(e){console.warn('[NaghmeRadio] stop native video',e)}
+ try{if(window.NaghmeLibraryVideo&&window.NaghmeLibraryVideo.isNative&&window.NaghmeLibraryVideo.stop)await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] stop library video',e)}
  try{if(typeof window.NaghmePauseMusic==='function')window.NaghmePauseMusic()}catch{}
  try{if(typeof window.NaghmeLeaveIPTV==='function')window.NaghmeLeaveIPTV()}catch{}
 }
