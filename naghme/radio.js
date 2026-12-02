@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s);
 const API=['https://de1.api.radio-browser.info/json','https://de2.api.radio-browser.info/json','https://all.api.radio-browser.info/json'];
 const IRIB=[['radio-iran','رادیو ایران','radio-iran'],['radio-javan','رادیو جوان','radio-javan'],['radio-payam','رادیو پیام','radio-payam'],['radio-tehran','رادیو تهران','radio-tehran'],['radio-varzesh','رادیو ورزش','radio-varzesh'],['radio-avaa','رادیو آوا','radio-avaa'],['radio-quran','رادیو قرآن','radio-quran'],['radio-farhang','رادیو فرهنگ','radio-farhang'],['radio-salamat','رادیو سلامت','radio-salamat'],['radio-eghtesad','رادیو اقتصاد','radio-eghtesad'],['radio-maaref','رادیو معارف','radio-maaref'],['radio-goftogoo','رادیو گفت‌وگو' ,'radio-goftogoo'],['radio-namayesh','رادیو نمایش','radio-namayesh'],['radio-saba','رادیو صبا','radio-saba'],['radio-ziarat','رادیو زیارت','radio-ziarat'],['radio-telavat','رادیو تلاوت','radio-telavat'],['radio-tartil','رادیو ترتیل','radio-tartil'],['radio-monasebati','رادیو مناسبتی','radio-monasebati']].map(([id,name,slug])=>({stationuuid:'irib-'+id,name,country:'ایران',countrycode:'IR',language:'Persian',tags:'صدا و سیما IRIB رادیو ایران فارسی',url:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',url_resolved:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',codec:'HLS',bitrate:0,votes:999999,irib:true}));
-const state={items:[],filter:'all',query:'',loading:false,current:null,favs:[],custom:[],api:0,initialized:false,playToken:0,nativePlaying:false,selectedCustom:[]};
+const state={items:[],filter:'all',query:'',loading:false,current:null,favs:[],custom:[],api:0,initialized:false,playToken:0,nativePlaying:false,nativeMode:false,selectedCustom:[]};
 function lsGet(key,fallback){try{const v=localStorage.getItem(key);return v===null?fallback:JSON.parse(v)}catch{return fallback}}
 function lsSet(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){console.warn('[NaghmeRadio] storage failed',e);return false}}
 
@@ -108,10 +108,10 @@ function render(){updateCustomFilterBtn();
 async function stopCurrent(){
  state.playToken++;const a=audio();if(a){a.pause();a.removeAttribute('src');try{a.load()}catch{}}
  if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
- if(nativeRadio()){try{await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] native stop',e)}try{await window.NaghmeLibraryVideo.visible(false)}catch{}}
- state.nativePlaying=false;
+ if(state.nativeMode&&window.NaghmeVideoPlayer&&window.NaghmeVideoPlayer.isNative){try{await window.NaghmeVideoPlayer.stop()}catch(e){console.warn('[NaghmeRadio] native stop',e)}try{await window.NaghmeVideoPlayer.setVisible(false)}catch{}}
+ state.nativePlaying=false;state.nativeMode=false;
 }
-function nativeRadio(){return false} // Radio always uses its dedicated HTMLAudioElement; the native video overlay is not an audio player.
+function nativeRadio(){return !!(state.current&&state.current.irib===true&&state.nativeMode&&window.NaghmeVideoPlayer&&window.NaghmeVideoPlayer.isNative)}
 async function pauseOtherMedia(){
  try{if(window.NaghmeVideoPlayer&&window.NaghmeVideoPlayer.isNative&&window.NaghmeVideoPlayer.stop)await window.NaghmeVideoPlayer.stop()}catch(e){console.warn('[NaghmeRadio] stop native video',e)}
  try{if(window.NaghmeLibraryVideo&&window.NaghmeLibraryVideo.isNative&&window.NaghmeLibraryVideo.stop)await window.NaghmeLibraryVideo.stop()}catch(e){console.warn('[NaghmeRadio] stop library video',e)}
@@ -125,16 +125,14 @@ function countSuccessfulPlay(id){
 async function play(id){
  const s=state.items.find(x=>x.stationuuid===id);if(!s)return;
  const a=audio();if(!a)return;
- if(state.current&&state.current.stationuuid===id&&((nativeRadio()&&state.nativePlaying)||(!nativeRadio()&&!a.paused))){
-  if(nativeRadio()){try{
-      // [removed wrong-position hook]
-    try{await window.NaghmeVideoPlayer.stop()}catch(_){ }state.nativePlaying=false}catch(e){status('توقف پخش ممکن نشد: '+(e.message||e));return}}
+ if(state.current&&state.current.stationuuid===id&&(nativeRadio()||!a.paused)){
+  if(nativeRadio()){try{await window.NaghmeVideoPlayer.pause();state.nativePlaying=false}catch(e){status('توقف پخش ممکن نشد: '+(e.message||e));return}}
   else a.pause();
   $('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.');return;
  }
  const token=++state.playToken;
  await pauseOtherMedia();if(token!==state.playToken)return;
- state.current=s;state.nativePlaying=false;
+ state.current=s;state.nativePlaying=false;state.nativeMode=false;
  const title=$('#radioNowTitle'),meta=$('#radioNowMeta');if(title)title.textContent=s.name;if(meta)meta.textContent=[s.country,s.language].filter(Boolean).join(' • ')||'رادیو اینترنتی';
  const original=s.url_resolved||s.url;
  
@@ -145,7 +143,11 @@ async function play(id){
         status('در حال اتصال به پلیر بومی...');
         try {
             await window.NaghmeVideoPlayer.play(original);
-            status('در حال پخش زنده (Native)');
+            // Radio is audio-only: hide the native video surface so it cannot
+            // cover the app or trap navigation. ExoPlayer audio keeps playing.
+            await window.NaghmeVideoPlayer.setVisible(false);
+            state.nativeMode = true;
+            status('رادیو در پس‌زمینهٔ برنامه در حال پخش است (Native)');
             const toggleBtn = document.getElementById('radioPlayToggle');
             if (toggleBtn) toggleBtn.textContent = 'Ⅱ';
             state.nativePlaying = true;
@@ -154,6 +156,7 @@ async function play(id){
             console.warn('[Radio] Native failed:', e);
             status('خطای پلیر بومی: ' + (e.message || e) + ' — تلاش با پلیر وب...');
             state.nativePlaying = false;
+            state.nativeMode = false;
         }
     }
     // --- END NAGHME_NATIVE_RADIO_V2 ---
@@ -197,9 +200,10 @@ async function toggle(){
  const a=audio();if(!a)return;
  if(!state.current){const s=filtered()[0];if(s)play(s.stationuuid);else status('ابتدا یک ایستگاه انتخاب کن.');return}
  if(nativeRadio()){
-  try{if(state.nativePlaying){try{await window.NaghmeVideoPlayer.stop()}catch(_){ }state.nativePlaying=false;$('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.')}
-  else{await window.NaghmeLibraryVideo.resume();state.nativePlaying=true;$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده')}}
-  catch(e){status('ادامهٔ پخش ممکن نشد: '+(e.message||e))}return;
+  try{
+   if(state.nativePlaying){await window.NaghmeVideoPlayer.pause();state.nativePlaying=false;$('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.')}
+   else{await window.NaghmeVideoPlayer.resume();await window.NaghmeVideoPlayer.setVisible(false);state.nativePlaying=true;$('#radioPlayToggle').textContent='Ⅱ';status('رادیو در حال پخش است')}
+  }catch(e){status('کنترل پخش ممکن نشد: '+(e.message||e))}return;
  }
  if(a.paused){try{await a.play();$('#radioPlayToggle').textContent='Ⅱ';status('در حال پخش زنده')}catch(e){status('پخش ادامه پیدا نکرد: '+(e.message||e))}}
  else{a.pause();$('#radioPlayToggle').textContent='▶';status('پخش متوقف شد.')}
