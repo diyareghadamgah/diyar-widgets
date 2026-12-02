@@ -627,7 +627,7 @@ export default {
      * rather than a fetch and a parse, so the worst case is still cheaper than before.
      */
     const userAgent = request.headers.get("user-agent") ?? "";
-    if (!IRAN_RADIO_SOURCES[slug] && (READS_THE_ORIGINAL.test(userAgent) || isNativeMediaRequest(request))) {
+    if (READS_THE_ORIGINAL.test(userAgent) || isNativeMediaRequest(request)) {
       return Response.redirect(source, 302);
     }
 
