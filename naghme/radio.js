@@ -146,7 +146,7 @@ async function play(id){
  const playbackUrl=s.irib===true?buildIribWorkerUrl(s):original;
     // --- NAGHME_NATIVE_RADIO_V2 ---
     // اگر ایستگاه IRIB است یا لینک http:// دارد، از پلیر Native استفاده کن
-    if ((s.irib !== true && /^http:\/\//i.test(original)) && window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative) {
+    if ((s.irib === true || /^http:\/\//i.test(original)) && window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative) {
         console.log('[Radio] Using Native Player for:', original);
         status('در حال اتصال به پلیر بومی...');
         try {
