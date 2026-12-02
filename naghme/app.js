@@ -1477,48 +1477,94 @@ addEventListener('offline',()=>toast('آفلاین هستید؛ همه‌ی ام
 
 
 
-// --- NAGHME_REMOTE_SUPPORT ---
-// پشتیبانی از ریموت کنترل (D-Pad) برای پرژکتور و مانیتور ماشین
-document.addEventListener('keydown', function(event) {
-    // فقط اگر روی تب رادیو هستیم
-    const radioPage = document.getElementById('radioPage');
-    if (!radioPage || radioPage.hidden) return;
 
-    const stations = document.querySelectorAll('#radioStations .radio-station');
-    if (stations.length === 0) return;
 
-    // پیدا کردن ایستگاه فعلی
-    let currentIndex = -1;
-    stations.forEach((el, idx) => {
-        if (el.classList.contains('playing')) currentIndex = idx;
-    });
-
-    switch(event.key) {
-        case 'ArrowDown':
-            event.preventDefault();
-            if (currentIndex < stations.length - 1) {
-                stations[currentIndex + 1].focus();
-                stations[currentIndex + 1].scrollIntoView({ block: 'nearest' });
-            }
-            break;
-        case 'ArrowUp':
-            event.preventDefault();
-            if (currentIndex > 0) {
-                stations[currentIndex - 1].focus();
-                stations[currentIndex - 1].scrollIntoView({ block: 'nearest' });
-            }
-            break;
-        case 'Enter':
-            event.preventDefault();
-            // اگر روی یک ایستگاه فوکوس است، آن را پخش کن
-            if (document.activeElement && document.activeElement.classList.contains('radio-station')) {
-                document.activeElement.click();
-            } else if (currentIndex >= 0) {
-                // اگر فوکوس روی ایستگاه نیست، ایستگاه فعلی را پخش/توقف کن
-                const playBtn = document.getElementById('radioPlayToggle');
-                if (playBtn) playBtn.click();
-            }
-            break;
+// --- NAGHME_REMOTE_SUPPORT_ALL ---
+// پشتیبانی از ریموت کنترل (D-Pad) برای همه بخش‌های نغمه
+(function() {
+    'use strict';
+    
+    function getActiveSection() {
+        if (document.getElementById('iptvPage') && !document.getElementById('iptvPage').hidden) return 'tv';
+        if (document.getElementById('radioPage') && !document.getElementById('radioPage').hidden) return 'radio';
+        if (document.getElementById('videoPage') && !document.getElementById('videoPage').hidden) return 'video';
+        return 'music';
     }
-});
-// --- END NAGHME_REMOTE_SUPPORT ---
+    
+    function getFocusableItems(selector) {
+        return Array.from(document.querySelectorAll(selector)).filter(el => !el.hidden && el.offsetParent !== null);
+    }
+    
+    function moveFocus(items, direction) {
+        if (items.length === 0) return;
+        const active = document.activeElement;
+        let idx = items.indexOf(active);
+        if (idx < 0) idx = 0;
+        else {
+            idx += direction;
+            if (idx < 0) idx = 0;
+            if (idx >= items.length) idx = items.length - 1;
+        }
+        items[idx].focus();
+        items[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    
+    function clickActive() {
+        const active = document.activeElement;
+        if (active && active !== document.body && (active.tagName === 'BUTTON' || active.tagName === 'A' || active.classList.contains('radio-station') || active.classList.contains('iptv-channel-card') || active.classList.contains('video-item'))) {
+            active.click();
+            return true;
+        }
+        return false;
+    }
+    
+    document.addEventListener('keydown', function(event) {
+        const section = getActiveSection();
+        
+        // تلویزیون (IPTV)
+        if (section === 'tv') {
+            const cards = getFocusableItems('[data-a="iptvplay"]');
+            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(cards, 1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(cards, -1); }
+            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
+        }
+        // رادیو
+        else if (section === 'radio') {
+            const stations = getFocusableItems('#radioStations .radio-station');
+            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(stations, 1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(stations, -1); }
+            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
+        }
+        // ویدیو
+        else if (section === 'video') {
+            const items = getFocusableItems('.video-item');
+            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(items, 1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(items, -1); }
+            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
+        }
+        // موزیک (پیش‌فرض)
+        else {
+            const items = getFocusableItems('.song-row, .card, .nav-item');
+            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(items, 1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(items, -1); }
+            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
+        }
+    });
+    
+    // اضافه کردن استایل فوکوس
+    const style = document.createElement('style');
+    style.textContent = `
+        :focus {
+            outline: 3px solid #10b981 !important;
+            outline-offset: 2px !important;
+            border-radius: 4px !important;
+        }
+        .radio-station:focus, .iptv-channel-card:focus, .video-item:focus {
+            background: rgba(16, 185, 129, 0.15) !important;
+        }
+    `;
+    document.head.appendChild(style);
+    
+    console.log('[Remote] D-Pad support loaded for all sections');
+})();
+// --- END NAGHME_REMOTE_SUPPORT_ALL ---
