@@ -1568,3 +1568,53 @@ addEventListener('offline',()=>toast('آفلاین هستید؛ همه‌ی ام
     console.log('[Remote] D-Pad support loaded for all sections');
 })();
 // --- END NAGHME_REMOTE_SUPPORT_ALL ---
+
+
+// --- NAGHME_TABINDEX_FIX ---
+// اضافه کردن tabindex به همه آیتم‌های قابل فوکوس (برای ریموت)
+(function() {
+    'use strict';
+    
+    function applyTabindex() {
+        const selectors = [
+            '#radioStations .radio-station',
+            '[data-a="iptvplay"]',
+            '.video-item',
+            '.song-row',
+            '.card',
+            '.nav-item',
+            '#nav button'
+        ];
+        
+        selectors.forEach(sel => {
+            document.querySelectorAll(sel).forEach(el => {
+                if (!el.hasAttribute('tabindex')) {
+                    el.setAttribute('tabindex', '0');
+                }
+            });
+        });
+    }
+    
+    // اجرا در بارگذاری اولیه
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyTabindex);
+    } else {
+        applyTabindex();
+    }
+    
+    // اجرای مجدد بعد از هر تغییر در DOM (چون ChatGPT با render() محتوا را بازسازی می‌کند)
+    const observer = new MutationObserver(() => {
+        applyTabindex();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    
+    // همچنین با هر کلید ریموت، tabindex را دوباره اعمال کن (برای اطمینان)
+    document.addEventListener('keydown', function(e) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) {
+            applyTabindex();
+        }
+    }, true);
+    
+    console.log('[Tabindex] Applied to all focusable items');
+})();
+// --- END NAGHME_TABINDEX_FIX ---
