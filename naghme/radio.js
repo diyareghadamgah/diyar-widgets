@@ -143,7 +143,7 @@ async function play(id){
         console.log('[Radio] Using Native Player for:', original);
         status('در حال اتصال به پلیر بومی...');
         try {
-            await window.NaghmeVideoPlayer.play({ url: original });
+            await window.NaghmeVideoPlayer.play(original);
             status('در حال پخش زنده (Native)');
             const toggleBtn = document.getElementById('radioPlayToggle');
             if (toggleBtn) toggleBtn.textContent = 'Ⅱ';
