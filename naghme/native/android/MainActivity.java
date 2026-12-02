@@ -9,13 +9,40 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // ۱. اول برای Volume (پلاگین صدا)
         if (event.getAction() == KeyEvent.ACTION_DOWN &&
                 (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP ||
                  event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) &&
                 NaghmeVideoPlayerPlugin.handleHardwareVolumeKey(event.getKeyCode())) {
             return true;
         }
+        // ۲. همه کلیدهای دیگر را به WebView بفرست (برای ریموت D-Pad)
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                if (getBridge().getWebView().dispatchKeyEvent(event)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.e("NaghmeMain", "dispatchKeyEvent to WebView failed", e);
+        }
+        // ۳. بقیه کلیدها به رفتار پیش‌فرض
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // پشتیبان: اگر dispatchKeyEvent جواب نداد، WebView را مستقیم فراخوانی کن
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                if (getBridge().getWebView().dispatchKeyEvent(event)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.e("NaghmeMain", "onKeyDown to WebView failed", e);
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
