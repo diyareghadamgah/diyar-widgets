@@ -1685,3 +1685,13 @@ addEventListener('offline',()=>toast('آفلاین هستید؛ همه‌ی ام
     console.log('[Remote] D-Pad + tabindex loaded for all sections');
 })();
 // --- END NAGHME_TABINDEX_FIX ---
+
+// --- NAGHME_REMOTE_DEBUG ---
+document.addEventListener('keydown', function(event) {
+    const debugBox = document.getElementById('iptvStatus') || document.getElementById('radioStatus');
+    if (debugBox) {
+        debugBox.textContent = 'DEBUG: key=' + event.key + ' code=' + event.keyCode + ' focus=' + (document.activeElement ? document.activeElement.tagName + '.' + document.activeElement.className : 'none');
+    }
+    console.log('[REMOTE DEBUG]', event.key, event.keyCode, document.activeElement);
+}, true);
+// --- END NAGHME_REMOTE_DEBUG ---
