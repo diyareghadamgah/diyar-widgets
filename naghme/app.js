@@ -1391,8 +1391,11 @@ async function showFmDiag(){
  try{
   const cap=window.Capacitor;let plugin=cap&&cap.Plugins&&cap.Plugins.NaghmeFmProbe;
   if(!plugin&&cap&&typeof cap.registerPlugin==='function')plugin=cap.registerPlugin('NaghmeFmProbe');
-  if(!plugin||typeof plugin.probe!=='function')throw new Error('پلاگین NaghmeFmProbe در این APK ثبت نشده است؛ نسخهٔ آزمایشی جدید را نصب کنید.');
-  const r=await plugin.probe();
+  let result;
+  if(plugin&&typeof plugin.probe==='function')result=plugin.probe();
+  else if(cap&&typeof cap.nativePromise==='function')result=cap.nativePromise('NaghmeFmProbe','probe',{});
+  else throw new Error('پلاگین NaghmeFmProbe در این APK ثبت نشده است؛ نسخهٔ آزمایشی جدید را نصب کنید.');
+  const r=await result;
   const hints=Array.isArray(r.systemPathHints)&&r.systemPathHints.length?r.systemPathHints.join('، '):'هیچ مسیر رادیویی قابل مشاهده‌ای پیدا نشد';
   const lines=[
    'سازنده: '+(r.manufacturer||'—'),
