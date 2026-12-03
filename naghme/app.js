@@ -1386,7 +1386,32 @@ function nativeFail(e){toast(nativeErr(e));if(isNotReg(e))showDiag()}
 async function showDiag(){const d=NaghmePlatform.diagnose(),pg=await NaghmePlatform.ping();let bi='—';try{const r=await fetch('build-info.json',{cache:'no-store'});if(r.ok){const j=await r.json();bi=j.version+' @ '+j.built}}catch{}
  const y=v=>v?'✓':'✗';
  const hint=!d.native?'برنامه در حالت وب است (Capacitor بومی شناسایی نشد).':!d.inHeaders&&!d.pluginsEntry?'تفسیر: پلاگین سمت جاوا ثبت نشده است (MainActivity، ترتیب registerPlugin قبل از super.onCreate، یا APK قدیمی).':pg&&pg.error?'تفسیر: پلاگین در لیست هست ولی صدا زدن آن خطا داد: '+pg.error:'تفسیر: پلاگین بومی سالم است.';
- sheet('تشخیص پلاگین بومی',[],[`native=${d.native} platform=${d.platform}`,`registerPlugin ${y(d.registerPlugin)} | nativePromise ${y(d.nativePromise)}`,`Capacitor.Plugins: ${d.pluginsKeys.join(', ')||'—'}`,`PluginHeaders: ${d.headerNames.join(', ')||'—'}`,`NaghmeStorage در PluginHeaders: ${y(d.inHeaders)} | در Plugins: ${y(d.pluginsEntry)}`,`ping: ${pg&&pg.ok?'ok (SDK '+pg.sdk+')':'خطا: '+(pg&&pg.error)}`,`نسخه‌ی وب داخل APK: ${bi}`,'',hint].join('\n'))}
+ sheet('تشخیص پلاگین بومی',[['بررسی سخت‌افزار FM',showFmDiag]],[`native=${d.native} platform=${d.platform}`,`registerPlugin ${y(d.registerPlugin)} | nativePromise ${y(d.nativePromise)}`,`Capacitor.Plugins: ${d.pluginsKeys.join(', ')||'—'}`,`PluginHeaders: ${d.headerNames.join(', ')||'—'}`,`NaghmeStorage در PluginHeaders: ${y(d.inHeaders)} | در Plugins: ${y(d.pluginsEntry)}`,`ping: ${pg&&pg.ok?'ok (SDK '+pg.sdk+')':'خطا: '+(pg&&pg.error)}`,`نسخه‌ی وب داخل APK: ${bi}`,'',hint].join('\n'))}
+async function showFmDiag(){
+ try{
+  const cap=window.Capacitor;let plugin=cap&&cap.Plugins&&cap.Plugins.NaghmeFmProbe;
+  if(!plugin&&cap&&typeof cap.registerPlugin==='function')plugin=cap.registerPlugin('NaghmeFmProbe');
+  if(!plugin||typeof plugin.probe!=='function')throw new Error('پلاگین NaghmeFmProbe در این APK ثبت نشده است؛ نسخهٔ آزمایشی جدید را نصب کنید.');
+  const r=await plugin.probe();
+  const hints=Array.isArray(r.systemPathHints)&&r.systemPathHints.length?r.systemPathHints.join('، '):'هیچ مسیر رادیویی قابل مشاهده‌ای پیدا نشد';
+  const lines=[
+   'سازنده: '+(r.manufacturer||'—'),
+   'مدل: '+(r.model||'—'),
+   'دستگاه: '+(r.device||'—'),
+   'سخت‌افزار: '+(r.hardware||'—'),
+   'SoC: '+(r.socModel||'در دسترس نیست'),
+   'اندروید: '+(r.androidRelease||'—')+' (API '+r.sdkInt+')',
+   'USB Host: '+(r.hasUsbHost?'بله':'خیر'),
+   'مسیرهای سیستمی مرتبط: '+hints,
+   'سرویس fm_radio: '+(r.fmServicePresent?'قابل مشاهده':'مشاهده نشد'),
+   '',
+   'نتیجه: '+r.verdict,
+   'دریافت و تنظیم فرکانس: هنوز آزمایش نشده',
+   r.explanation||''
+  ];
+  sheet('گزارش سخت‌افزار FM',[['کپی گزارش',()=>{try{navigator.clipboard.writeText(lines.join('\\n'));toast('گزارش کپی شد')}catch{toast('کپی گزارش در دسترس نیست')}}]],lines.join('\\n'));
+ }catch(e){sheet('بررسی سخت‌افزار FM',[],String(e&&e.message||e))}
+}
 async function nativeFolder(){try{const r=await NaghmePlatform.pickFolder();if(!r)return;S.trees=addTree(S.trees,r.tree);kvSet('trees',S.trees);start(r.files)}catch(e){nativeFail(e)}}
 async function nativeFiles(){try{const l=await NaghmePlatform.pickFiles();if(l&&l.length)start(l)}catch(e){nativeFail(e)}}
 async function rescanTrees(){if(!S.trees.length)return toast('پوشه‌ی ذخیره‌شده‌ای نیست');
@@ -1407,7 +1432,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  open(){if(d.t==='play')return play([d.v]);if(d.t==='smart'){S.filter=d.v;S.view={t:'songs'}}else S.view={t:d.t,v:d.v};S.lim=100;render();$('#view').scrollTop=0},fopen(){S.view={t:'folders',v:d.v};S.lim=100;render()},
  add:openAdd,stop(){S.scan&&(S.scan.stop=true)},scont(){S.scan&&!S.scan.running&&runScan(null,true)},srestart(){if(S.scan&&!S.scan.running){S.scan.i=0;S.scan.n=S.scan.ok=S.scan.bad=S.scan.dup=S.scan.short=S.scan.err=0;runScan(null,true)}},sclose(){S.scan=null;S.view={t:'songs'};render()},
  freecopy(){if(confirm('نسخه‌های کپی‌شده‌ی آهنگ‌ها از برنامه حذف شود؟ فایل‌های اصلی روی گوشی دست‌نخورده می‌مانند، ولی برای پخش باید دوباره انتخاب شوند.'))clearFiles().then(()=>{S.songs.forEach(s=>s.stored=false);S.cache.clear();return putMany(S.songs)}).then(()=>{updateStorage();toast('فایل‌های کپی‌شده حذف شدند')})},
- diag(){showDiag()}, rescan(){rescanTrees()},untree(){untree(d.v)},webfolders(){manageWebFolders()},
+ diag(){showDiag()}, diagfm(){showFmDiag()}, rescan(){rescanTrees()},untree(){untree(d.v)},webfolders(){manageWebFolders()},
  iptvload(){loadIPTV(true)},iptviran(){toggleIPTVIranMode()},famopen(){const p=window.NaghmeVideoPlayer;if(p&&p.isNative&&p.openOfficialPage){p.openOfficialPage('https://www.fam.ir/channels').catch(e=>toast('بازکردن فام ناموفق بود: '+(e.message||'خطا')))}else{const w=window.open('https://www.fam.ir/channels','_blank','noopener');if(!w)toast('مرورگر اجازه بازکردن صفحه فام را نداد')}} ,iptvplay(){playIPTV(d.v)},iptvfav(){e.stopPropagation();toggleIPTVFav(d.v)},iptvremove(){e.stopPropagation();removeIPTVImportedItem(d.v)},iptvcat(){setIPTVCat(d.v)},iptvcountry(){setIPTVCountry(d.v)},iptvretry(){retryIPTV()},iptvfs(){iptvFullscreen()},iptvfsx(){iptvFullscreen(false)},iptvfile(){syncIPTVFileButton();const input=$('#iptvFile');if(input){input.value='';input.click()}},iptvfiles(){manageImportedIPTVFiles()},iptvurl(){manageIPTVPlaylist()},iptvdefault(){setIPTVPlaylistUrl(IPTV_DEFAULT_URL)},
  inst(){dip?dip.prompt():toast('نصب: منوی Chrome ← Install app / افزودن به صفحه‌ی اصلی')},
  np(){$('#np').hidden=false;ui()},npx(){$('#np').hidden=true},tog,prev,next(){next()},shuf(){S.shuffle=!S.shuffle;ui();saveLast()},rep(){S.rep=(S.rep+1)%3;ui();saveLast()},b10(){au.currentTime-=10},f10(){au.currentTime+=10},mute(){au.muted=!au.muted;$('#bm').textContent=au.muted?'🔇':'🔊'},
