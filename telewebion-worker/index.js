@@ -161,6 +161,20 @@ function decodeChunkedBody(bytes) {
   return joinBytes(parts, total);
 }
 
+async function readIranSedaChunk(reader, timeoutMs = 10_000) {
+  let timer;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("IranSeda response read timed out")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000, redirects = 0) {
   if (target.protocol !== "http:" || !IRANSEDA_HOST.test(target.hostname)) {
     throw new Error("IranSeda TCP proxy only accepts approved HTTP hosts");
@@ -196,12 +210,14 @@ async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000
       const part = await reader.read();
       if (part.done) throw new Error("IranSeda closed before sending HTTP headers");
       receivedBytes += part.value.byteLength;
-      if (receivedBytes > 32_768) throw new Error("IranSeda HTTP headers are too large");
       const merged = new Uint8Array(buffer.byteLength + part.value.byteLength);
       merged.set(buffer);
       merged.set(part.value, buffer.byteLength);
       buffer = merged;
       headerEnd = findHeaderEnd(buffer);
+      if (headerEnd < 0 && buffer.byteLength > 32_768) {
+        throw new Error("IranSeda HTTP headers are too large");
+      }
     }
 
     const headerText = new TextDecoder("latin1").decode(buffer.subarray(0, headerEnd));
@@ -228,17 +244,32 @@ async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000
 
     const bodyParts = [];
     let bodySize = 0;
+    const contentLengthHeader = responseHeaders.get("content-length");
+    const contentLength = contentLengthHeader !== null && /^\\d+$/.test(contentLengthHeader)
+      ? Number(contentLengthHeader)
+      : null;
+    if (contentLength !== null && contentLength > maxBytes) {
+      throw new Error("IranSeda response exceeded the size limit");
+    }
     if (buffer.byteLength > bodyStart) {
       const firstBody = buffer.subarray(bodyStart);
-      bodyParts.push(firstBody);
-      bodySize += firstBody.byteLength;
+      const accepted = contentLength === null ? firstBody : firstBody.subarray(0, contentLength);
+      bodyParts.push(accepted);
+      bodySize += accepted.byteLength;
     }
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      bodySize += part.value.byteLength;
+    while (contentLength === null || bodySize < contentLength) {
+      const part = await readIranSedaChunk(reader);
+      if (part.done) {
+        if (contentLength !== null && bodySize < contentLength) {
+          throw new Error("IranSeda response ended before Content-Length bytes arrived");
+        }
+        break;
+      }
+      const remaining = contentLength === null ? part.value.byteLength : contentLength - bodySize;
+      const accepted = part.value.subarray(0, remaining);
+      bodySize += accepted.byteLength;
       if (bodySize > maxBytes) throw new Error("IranSeda response exceeded the size limit");
-      bodyParts.push(part.value);
+      if (accepted.byteLength) bodyParts.push(accepted);
     }
     let body = joinBytes(bodyParts, bodySize);
     const transferEncoding = responseHeaders.get("transfer-encoding") || "";
