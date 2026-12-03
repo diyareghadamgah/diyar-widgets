@@ -557,6 +557,86 @@ export default {
         return new Response("playlist upstream unavailable\\n", { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
       }
     }
+    // GEM diagnostics only: inspect a small, allowlisted set of public HLS origins.
+    // This route deliberately does not proxy playback or rewrite manifests.
+    if (url.pathname === "/gem-probe") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
+      }
+      let target;
+      try { target = new URL(url.searchParams.get("url") || ""); }
+      catch { return new Response("invalid GEM URL\n", { status: 400, headers: CORS_HEADERS }); }
+      const allowedHosts = new Set(["ca-rt.onetv.app", "d2e40kvaojifd6.cloudfront.net"]);
+      const valid = value => value.protocol === "https:"
+        && allowedHosts.has(value.hostname.toLowerCase())
+        && /\.m3u8$/i.test(value.pathname)
+        && !value.username && !value.password;
+      if (!valid(target)) {
+        return new Response("GEM probe host or path not allowed\n", { status: 403, headers: CORS_HEADERS });
+      }
+      try {
+        let upstream = null;
+        for (let redirects = 0; redirects <= 3; redirects++) {
+          upstream = await fetch(target.href, {
+            method: request.method,
+            headers: {
+              "User-Agent": "Naghme-IPTV/1.0",
+              "Accept": "application/vnd.apple.mpegurl,application/x-mpegURL,*/*",
+            },
+            redirect: "manual",
+          });
+          if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+          const location = upstream.headers.get("location");
+          if (!location || redirects === 3) {
+            return new Response("stage=redirect_limit\nstatus=" + upstream.status + "\n", {
+              status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          const next = new URL(location, target);
+          if (!valid(next)) {
+            return new Response("stage=redirect_host_rejected\nredirect=" + next.origin + "\n", {
+              status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+            });
+          }
+          target = next;
+        }
+        const contentType = upstream.headers.get("content-type") || "unknown";
+        if (request.method === "HEAD") {
+          return new Response([
+            "stage=upstream_head",
+            "status=" + upstream.status,
+            "final_url=" + target.href,
+            "content_type=" + contentType,
+          ].join("\n") + "\n", {
+            status: upstream.ok ? 200 : 502,
+            headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+        const body = await upstream.text();
+        const isManifest = body.replace(/^\uFEFF/, "").trimStart().startsWith("#EXTM3U");
+        const diagnostic = [
+          "stage=upstream_manifest_probe",
+          "status=" + upstream.status,
+          "final_url=" + target.href,
+          "content_type=" + contentType,
+          "bytes=" + new TextEncoder().encode(body).byteLength,
+          "is_m3u8=" + isManifest,
+          "manifest_begin",
+          isManifest ? body.slice(0, 7000) : body.slice(0, 1200),
+          "manifest_end",
+        ].join("\n") + "\n";
+        return new Response(diagnostic, {
+          status: upstream.ok && isManifest ? 200 : 502,
+          headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+        });
+      } catch (error) {
+        return new Response("stage=gem_probe_fetch\nerror=" + String(error && error.message || error).slice(0, 240) + "\n", {
+          status: 502,
+          headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+        });
+      }
+    }
     // Web HLS proxy for Naghme IPTV: preserve each channel edge host and rewrite every segment.
     if (url.pathname === "/telewebion") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
