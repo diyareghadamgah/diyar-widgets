@@ -11,6 +11,7 @@ const rd=p=>fs.readFileSync(p,'utf8'),wr=(p,t)=>fs.writeFileSync(p,t);
 const jdir=path.join(android,'app/src/main/java',...pkg.split('.'));fs.mkdirSync(jdir,{recursive:true});
 const nat=path.join(root,'native/android');
 wr(path.join(jdir,'NaghmeStoragePlugin.java'),rd(path.join(nat,'NaghmeStoragePlugin.java')).replace(/^package [^;]+;/m,'package '+pkg+';'));
+wr(path.join(jdir,'NaghmeFmProbePlugin.java'),rd(path.join(nat,'NaghmeFmProbePlugin.java')).replace(/^package [^;]+;/m,'package '+pkg+';'));
 wr(path.join(jdir,'MainActivity.java'),rd(path.join(nat,'MainActivity.java')).replace(/^package [^;]+;/m,'package '+pkg+';'));
 console.log('✓ پلاگین بومی و MainActivity در '+path.relative(root,jdir));
 /* اگر قالب کاپاسیتور MainActivity را در بسته‌ای دیگر ساخته باشد، آن را حذف می‌کنیم تا دو MainActivity نداشته باشیم */
