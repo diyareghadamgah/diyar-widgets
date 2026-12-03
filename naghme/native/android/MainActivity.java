@@ -52,6 +52,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NaghmeStoragePlugin.class);
         registerPlugin(NaghmeVideoPlayerPlugin.class);
         registerPlugin(NaghmeLibraryVideoPlayerPlugin.class);
+        registerPlugin(NaghmeFmProbePlugin.class);
         super.onCreate(savedInstanceState);
         // Allow HTTP (mixed content) in WebView — needed for IRIB radio (http://s1.cdn1.iranseda.ir:1935)
         try {
