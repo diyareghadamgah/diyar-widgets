@@ -7,26 +7,34 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    @Override
+        @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        // ۱. اول برای Volume (پلاگین صدا)
-        if (event.getAction() == KeyEvent.ACTION_DOWN &&
-                (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP ||
-                 event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) &&
-                NaghmeVideoPlayerPlugin.handleHardwareVolumeKey(event.getKeyCode())) {
-            return true;
-        }
-        // ۲. همه کلیدهای دیگر را به WebView بفرست (برای ریموت D-Pad)
-        try {
-            if (getBridge() != null && getBridge().getWebView() != null) {
-                if (getBridge().getWebView().dispatchKeyEvent(event)) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            int keyCode = event.getKeyCode();
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_BACK:
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                case KeyEvent.KEYCODE_MEDIA_PLAY:
+                case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                case KeyEvent.KEYCODE_MEDIA_NEXT:
+                case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+                    if (webView != null) {
+                        String js = "javascript:(function(){" +
+                            "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
+                            "document.activeElement.dispatchEvent(e);" +
+                            "document.dispatchEvent(e);" +
+                            "})()";
+                        webView.evaluateJavascript(js, null);
+                    }
                     return true;
-                }
             }
-        } catch (Exception e) {
-            android.util.Log.e("NaghmeMain", "dispatchKeyEvent to WebView failed", e);
         }
-        // ۳. بقیه کلیدها به رفتار پیش‌فرض
         return super.dispatchKeyEvent(event);
     }
 
