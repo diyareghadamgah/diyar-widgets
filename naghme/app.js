@@ -418,7 +418,7 @@ async function loadIPTV(force=false){
   IPTV.channels=mergeIPTVChannels(IPTV.channels);
   IPTV.error=!IPTV.url?'آدرس فهرست تنظیم نشده است؛ از «مدیریت فهرست» آدرس تازه وارد کنید یا فایل M3U را بارگذاری کنید.':'دریافت فهرست ناموفق بود: '+(e.message||'خطای شبکه')+' — '+(IPTV.channels.length?'کانال‌های فایل‌های واردشده همچنان در دسترس‌اند.':'ممکن است دسترسی CORS یا اینترنت محدود باشد.');
  }
- finally{if(generation===iptvLoadGeneration){IPTV.loading=false;iptvRefresh()}}
+ finally{if(generation===iptvLoadGeneration){IPTV.loading=false;iptvRefresh();loadIPTVEPG(false).catch(error=>console.warn('EPG startup load',error))}}
 }
 let iptvCommunityPromise=null;
 async function loadIPTVCommunitySources(){
@@ -734,6 +734,9 @@ async function loadIPTVEPG(force=false){
  const sources=[...new Map([...auto,...IPTV.epgSources].filter(x=>x.url).map(x=>[x.url,x])).values()];
  if(!sources.length){IPTV.epgError='منبع EPG تنظیم نشده است.';iptvRefresh();return}
  if(!force&&IPTV.epgProgrammes.length&&Date.now()-IPTV.epgLoadedAt<6*60*60*1000)return;
+ if(!force&&!IPTV.epgProgrammes.length){
+  try{const saved=await kvGet('iptvEpgCache');if(saved&&Array.isArray(saved.programmes)&&Date.now()-Number(saved.savedAt||0)<6*60*60*1000){IPTV.epgChannels=saved.channels||[];IPTV.epgProgrammes=saved.programmes;IPTV.epgLoadedAt=saved.savedAt;iptvRefresh();return}}catch(error){console.warn('EPG cache restore',error)}
+ }
  IPTV.epgLoading=true;IPTV.epgError='';iptvRefresh();
  try{
   const collected=[],channels=[];
@@ -1190,7 +1193,7 @@ function iptvEpgForChannel(channel){
  const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\\s._-]+/g,' ').trim();
  const ids=new Set([channel.id,channel.tvgId,channel.tvg_id].map(x=>String(x||'').trim()).filter(Boolean));
  const names=new Set([channel.name,channel.tvgName,channel.tvg_name].map(norm).filter(Boolean));
- const matches=IPTV.epgProgrammes.filter(p=>ids.has(p.channel)||(!ids.size&&names.has(norm(p.channelName))));
+ const matches=IPTV.epgProgrammes.filter(p=>ids.has(p.channel)||names.has(norm(p.channelName)));
  const now=Date.now();return {current:matches.find(p=>p.start<=now&&p.stop>now)||null,next:matches.filter(p=>p.start>now).sort((a,b)=>a.start-b.start)[0]||null};
 }
 function iptvEpgClock(ms){try{return new Date(ms).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}catch{return ''}}
