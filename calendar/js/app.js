@@ -473,6 +473,7 @@ function fileInput(inputId,which,previewId){
     blobUrls[which] = activeUrl;
     const im = new Image();
     let settled = false;
+    let heicConversionAttempted = false;
     const showImage = (url) => {
       activeUrl = url;
       blobUrls[which] = url;
@@ -502,7 +503,8 @@ function fileInput(inputId,which,previewId){
         if (settled) return;
         // HEIC/HEIF در بسیاری از مرورگرهای اندروید به‌صورت بومی رمزگشایی نمی‌شود.
         const isHeic = /\.(heic|heif)$/i.test(f.name || '') || /heic|heif/i.test(f.type || '');
-        if (isHeic) {
+        if (isHeic && !heicConversionAttempted) {
+          heicConversionAttempted = true;
           try {
             if (!window.heic2any) {
               await new Promise((resolve, reject) => {
