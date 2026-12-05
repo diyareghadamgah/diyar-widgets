@@ -5,6 +5,10 @@ on:
     paths:
       - 'naghme/**'
       - '.github/workflows/naghme-android.yml'
+  pull_request:
+    paths:
+      - 'naghme/**'
+      - '.github/workflows/naghme-android.yml'
 
 jobs:
   apk:
@@ -21,7 +25,7 @@ jobs:
         run: |
           rm -rf /tmp/naghme-final
           mkdir -p /tmp/naghme-final/naghme-final
-          cp app.js index.html style.css radio.js mode-shell.js platform.js folder-shortcuts.js video.js native-player.js /tmp/naghme-final/naghme-final/
+          cp app.js iptv-engine.js index.html style.css radio.js mode-shell.js platform.js folder-shortcuts.js video.js native-player.js iptv-native.js /tmp/naghme-final/naghme-final/
           cd /tmp/naghme-final
           zip -qr "$GITHUB_WORKSPACE/naghme-final.zip" naghme-final
 
@@ -55,11 +59,15 @@ jobs:
       - name: Install dependencies
         run: npm install
         
+      - name: Test IPTV engine
+        run: node tests/iptv-engine.test.js
+
       - name: Build web assets
         run: |
           node --check mode-shell.js
           node --check folder-shortcuts.js
           node --check radio.js
+          node --check iptv-engine.js
           node --check app.js
           node --check video.js
           node --check iptv-native.js
@@ -117,6 +125,8 @@ jobs:
           echo "== verify native IPTV bridge in packaged app.js =="
           grep -q "window.IPTV=IPTV" /tmp/apk/assets/public/app.js
           grep -q "NaghmeNativeIPTV" /tmp/apk/assets/public/app.js
+          test -f /tmp/apk/assets/public/iptv-engine.js
+          grep -q 'NaghmeIPTVEngine' /tmp/apk/assets/public/iptv-engine.js
           test -f /tmp/apk/assets/public/iptv-native.js
           test -f /tmp/apk/assets/public/iptv-web-controls.js
           grep -q "native bridge ready" /tmp/apk/assets/public/iptv-native.js
