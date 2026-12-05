@@ -473,7 +473,7 @@ function fileInput(inputId,which,previewId){
     blobUrls[which] = activeUrl;
     const im = new Image();
     let settled = false;
-    let heicConversionAttempted = false;
+    let fallbackAttempted = false;
     const showImage = (url) => {
       activeUrl = url;
       blobUrls[which] = url;
@@ -501,37 +501,80 @@ function fileInput(inputId,which,previewId){
       };
       im.onerror = async () => {
         if (settled) return;
-        // HEIC/HEIF در بسیاری از مرورگرهای اندروید به‌صورت بومی رمزگشایی نمی‌شود.
-        const isHeic = /\.(heic|heif)$/i.test(f.name || '') || /heic|heif/i.test(f.type || '');
-        if (isHeic && !heicConversionAttempted) {
-          heicConversionAttempted = true;
+        if (!fallbackAttempted) {
+          fallbackAttempted = true;
+          const name = (f.name || '').toLowerCase();
+          const type = (f.type || '').toLowerCase();
+          const isHeic = /\.(heic|heif)$/.test(name) || /heic|heif/.test(type);
+          const isTiff = /\.(tif|tiff)$/.test(name) || /tiff?/.test(type);
           try {
-            if (!window.heic2any) {
-              await new Promise((resolve, reject) => {
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-                script.onload = resolve;
-                script.onerror = () => reject(new Error('HEIC converter unavailable'));
-                document.head.appendChild(script);
-              });
+            let converted = null;
+            // HEIC/HEIF: تبدیل اختصاصی به JPEG
+            if (isHeic) {
+              if (!window.heic2any) {
+                await new Promise((resolve, reject) => {
+                  const script = document.createElement('script');
+                  script.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+                  script.onload = resolve;
+                  script.onerror = () => reject(new Error('HEIC decoder unavailable'));
+                  document.head.appendChild(script);
+                });
+              }
+              const result = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: 0.92 });
+              converted = Array.isArray(result) ? result[0] : result;
+            } else if (isTiff) {
+              // TIFF: رمزگشایی با UTIF و تبدیل به PNG
+              if (!window.UTIF) {
+                await new Promise((resolve, reject) => {
+                  const script = document.createElement('script');
+                  script.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
+                  script.onload = resolve;
+                  script.onerror = () => reject(new Error('TIFF decoder unavailable'));
+                  document.head.appendChild(script);
+                });
+              }
+              const bytes = new Uint8Array(await f.arrayBuffer());
+              const ifds = window.UTIF.decode(bytes);
+              if (!ifds || !ifds.length) throw new Error('Invalid TIFF');
+              window.UTIF.decodeImage(bytes, ifds[0]);
+              const rgba = window.UTIF.toRGBA8(ifds[0]);
+              const canvas = document.createElement('canvas');
+              canvas.width = ifds[0].width;
+              canvas.height = ifds[0].height;
+              const ctx = canvas.getContext('2d');
+              const pixels = ctx.createImageData(canvas.width, canvas.height);
+              pixels.data.set(rgba);
+              ctx.putImageData(pixels, 0, 0);
+              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              if (!converted) throw new Error('TIFF conversion failed');
+            } else if (window.createImageBitmap) {
+              // تلاش دوم با decoder داخلی مرورگر برای فرمت‌های دارای MIME/پسوند غیرمعمول
+              const bitmap = await createImageBitmap(f);
+              const canvas = document.createElement('canvas');
+              canvas.width = bitmap.width;
+              canvas.height = bitmap.height;
+              canvas.getContext('2d').drawImage(bitmap, 0, 0);
+              bitmap.close && bitmap.close();
+              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              if (!converted) throw new Error('Image normalization failed');
             }
-            const converted = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: 0.92 });
-            const jpgBlob = Array.isArray(converted) ? converted[0] : converted;
-            const jpgUrl = URL.createObjectURL(jpgBlob);
-            try { URL.revokeObjectURL(activeUrl); } catch(_) {}
-            settled = false;
-            showImage(jpgUrl);
-            im.src = jpgUrl;
-            return;
-          } catch (err) { console.warn('HEIC conversion failed:', err); }
+            if (converted) {
+              const normalizedUrl = URL.createObjectURL(converted);
+              try { URL.revokeObjectURL(activeUrl); } catch(_) {}
+              settled = false;
+              showImage(normalizedUrl);
+              im.src = normalizedUrl;
+              return;
+            }
+          } catch (err) {
+            console.warn('Image format conversion failed:', err);
+          }
         }
         if (settled) return;
         settled = true;
         try { URL.revokeObjectURL(activeUrl); } catch(_) {}
         blobUrls[which] = null;
-        fail(isHeic
-          ? 'تبدیل HEIC/HEIF انجام نشد. اینترنت را بررسی کنید یا تصویر را به JPG تبدیل کنید.'
-          : 'مرورگر قادر به بازکردن این فرمت نیست یا فایل خراب است. فرمت‌های JPG، PNG و WebP در همه مرورگرهای جدید پشتیبانی می‌شوند.');
+        fail('این فایل تصویری در این مرورگر قابل تبدیل نیست یا خراب است. فرمت‌های متداول و HEIC/HEIF و TIFF پشتیبانی می‌شوند؛ فایل رمزگذاری‌شده یا ناشناخته ممکن است نیاز به تبدیل داشته باشد.');
       };
       im.src = url;
     };
