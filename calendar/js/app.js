@@ -594,16 +594,19 @@ function fileInput(inputId,which,previewId){
               converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
               if (!converted) throw new Error('TIFF conversion failed');
             } else if (window.createImageBitmap) {
-              // تلاش دوم با decoder داخلی مرورگر برای فرمت‌های دارای MIME/پسوند غیرمعمول
-              const bitmap = await createImageBitmap(f);
-              const canvas = document.createElement('canvas');
-              canvas.width = bitmap.width;
-              canvas.height = bitmap.height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(bitmap, 0, 0);
-              bitmap.close && bitmap.close();
-              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-              if (!converted) throw new Error('Image normalization failed');
+              // تلاش دوم با decoder داخلی مرورگر؛ شکست این روش مانع تلاش FileReader نمی‌شود.
+              try {
+                const bitmap = await createImageBitmap(f);
+                const canvas = document.createElement('canvas');
+                canvas.width = bitmap.width;
+                canvas.height = bitmap.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(bitmap, 0, 0);
+                bitmap.close && bitmap.close();
+                converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              } catch (bitmapError) {
+                console.warn('createImageBitmap fallback failed:', bitmapError);
+              }
             }
             // برخی WebViewهای اندروید Blob URL را درست به Image تحویل نمی‌دهند؛
             // تلاش نهایی با Data URL و FileReader برای فرمت‌های پشتیبانی‌شده توسط مرورگر.
