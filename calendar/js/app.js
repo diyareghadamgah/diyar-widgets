@@ -623,12 +623,14 @@ function fileInput(inputId,which,previewId){
                 probe.onerror = () => reject(new Error('Data URL image decode failed'));
                 probe.src = dataUrl;
               });
-              const canvas = document.createElement('canvas');
-              canvas.width = probe.naturalWidth;
-              canvas.height = probe.naturalHeight;
-              canvas.getContext('2d').drawImage(probe, 0, 0);
-              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-              if (!converted) throw new Error('Data URL normalization failed');
+              // If the browser can decode the data URL, use it directly.
+              // Do not require canvas.toBlob for ordinary JPEG/PNG files.
+              try { URL.revokeObjectURL(activeUrl); } catch(_) {}
+              selectedBlob = f;
+              settled = false;
+              showImage(dataUrl);
+              im.src = dataUrl;
+              return;
             }
             if (converted) {
               selectedBlob = converted;
