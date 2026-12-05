@@ -5,6 +5,10 @@ on:
     paths:
       - 'naghme/**'
       - '.github/workflows/naghme-android.yml'
+  pull_request:
+    paths:
+      - 'naghme/**'
+      - '.github/workflows/naghme-android.yml'
 
 jobs:
   apk:
