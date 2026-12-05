@@ -34,6 +34,8 @@ const IPTV_COUNTRY_BASE='https://iptv-org.github.io/iptv/countries/';
 const IPTV_EV_URL='https://eviptv.com/m3u/hasbahca_iptv.m3u';
 // فهرست فارسی نکسا؛ منبع مکمل و مستقل، در صورت قطع‌شدن بدون اختلال در منابع اصلی.
 const IPTV_NEXA_URL='https://raw.githubusercontent.com/itsyebekhe/nexa/main/playlist.m3u';
+// آرشیو جهانی تکمیلی: بیش از ۳۱ هزار کانال فهرست‌شده؛ فعال‌بودن هر استریم تضمین‌شده نیست.
+const IPTV_NEXUS_INDEX_URL='https://duckkota.github.io/iptv/playlists/index.m3u';
 // دسته‌های مستقل جهانی از iptv-org؛ با انتخاب کاربر به فهرست اصلی اضافه می‌شوند.
 const IPTV_GLOBAL_CATEGORY_SOURCES=[
  {url:'https://iptv-org.github.io/iptv/categories/sports.m3u',name:'شبکه‌های ورزشی جهانی'},
@@ -565,6 +567,30 @@ async function toggleIPTVExtraSource(){
  if(IPTV.channels.some(c=>c.sourceUrl===IPTV_EV_URL))toast('فهرست EVIPTV اضافه شد؛ فهرست قبلی هم حفظ شد.');
  else{IPTV.error='فهرست EVIPTV دریافت نشد؛ ممکن است نشانی HTTPS یا دسترسی CORS منبع در دسترس نباشد. فهرست قبلی حفظ شده است.';iptvRefresh();toast('EVIPTV دریافت نشد؛ منبع قبلی حذف نشده است.')}
 }
+async function toggleIPTVNexusArchive(){
+ await restoreImportedIPTV();
+ try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
+ const enabled=IPTV.extraUrls.some(x=>x.url===IPTV_NEXUS_INDEX_URL);
+ if(enabled){
+  if(!confirm('آرشیو جهانی IPTV Nexus از فهرست نغمه حذف شود؟ فهرست اصلی، شبکه‌های ایران و فایل‌های واردشده حفظ می‌شوند.'))return;
+  IPTV.extraUrls=IPTV.extraUrls.filter(x=>x.url!==IPTV_NEXUS_INDEX_URL);
+  await kvSet('iptvExtraUrls',IPTV.extraUrls);
+  if(IPTV.current&&IPTV.current.sourceUrl===IPTV_NEXUS_INDEX_URL){
+   if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}
+   iptvRelease();IPTV.current=null;IPTV.active='';
+  }
+  IPTV.channels=IPTV.channels.filter(c=>c.sourceUrl!==IPTV_NEXUS_INDEX_URL);
+  IPTV.loadedAt=0;IPTV.sig='';IPTV.chipSig='';
+  renderIPTV();toast('آرشیو جهانی غیرفعال شد؛ فهرست‌های دیگر باقی ماندند.');return;
+ }
+ IPTV.extraUrls=[...IPTV.extraUrls,{url:IPTV_NEXUS_INDEX_URL,name:'آرشیو جهانی IPTV Nexus'}];
+ await kvSet('iptvExtraUrls',IPTV.extraUrls);
+ IPTV.loadedAt=0;IPTV.error='در حال دریافت آرشیو جهانی؛ این منبع حجیم است و دریافت آن ممکن است کمی زمان ببرد…';iptvRefresh();
+ await loadIPTV(true);
+ const count=IPTV.channels.filter(c=>c.sourceUrl===IPTV_NEXUS_INDEX_URL).length;
+ if(count)toast('آرشیو جهانی اضافه شد؛ '+fa(count)+' کانال از IPTV Nexus دریافت شد.');
+ else{IPTV.error='آرشیو جهانی IPTV Nexus دریافت نشد؛ فهرست اصلی و منابع قبلی حفظ شدند.';iptvRefresh();toast('دریافت آرشیو جهانی ناموفق بود؛ منابع قبلی حفظ شدند.')}
+}
 async function toggleIPTVGlobalCategorySources(){
  await restoreImportedIPTV();
  try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
@@ -702,6 +728,7 @@ async function manageIPTVPlaylist(){
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
   ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
+  ['🛰️ '+(IPTV.extraUrls.some(x=>x.url===IPTV_NEXUS_INDEX_URL)?'غیرفعال‌کردن':'دریافت')+' آرشیو جهانی ۳۱ هزار کانالی',()=>toggleIPTVNexusArchive()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
   ['📂 افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
