@@ -247,9 +247,14 @@ function iptvResolvePlaylistUrl(raw,baseUrl){
 function iptvPlaylistChannel(name,url,meta={}){
  const streamUrl=iptvResolvePlaylistUrl(url,meta.baseUrl);if(!streamUrl)return null;
  const cleanName=String(name||'').trim()||(()=>{try{return decodeURIComponent(new URL(streamUrl).pathname.split('/').pop()||'شبکه بدون نام')}catch{return 'شبکه بدون نام'}})();
+ const headers=window.NaghmeIPTVEngine?window.NaghmeIPTVEngine.normalizeHeaders(meta.headers||{}):Object.assign({},meta.headers||{});
+ if(meta.userAgent)headers['User-Agent']=String(meta.userAgent).slice(0,512);
+ if(meta.referer)headers.Referer=String(meta.referer).slice(0,2048);
+ if(meta.origin)headers.Origin=String(meta.origin).slice(0,2048);
  const item={name:cleanName,logo:meta.logo||'',group:meta.group||'سایر',country:meta.country||'',language:meta.language||'',id:meta.id||'',url:streamUrl,key:(meta.id||cleanName)+'|'+streamUrl};
  if(meta.mimeType)item.mimeType=meta.mimeType;
- if(meta.userAgent)item.userAgent=String(meta.userAgent).slice(0,512);
+ if(headers['User-Agent'])item.userAgent=headers['User-Agent'];
+ if(Object.keys(headers).length)item.headers=headers;
  return iptvDecorate(item);
 }
 function parseM3U(text,baseUrl){
@@ -292,8 +297,23 @@ function parseM3U(text,baseUrl){
     const attrs=line.slice(0,comma<0?line.length:comma),name=comma<0?'شبکه بدون نام':line.slice(comma+1).trim();
     const get=k=>{const m=attrs.match(new RegExp('(?:^|\\s)'+k+'\\s*=\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27|([^\\s,]+))','i'));return m?(m[1]??m[2]??m[3]??''):''};
     const rawGroup=get('group-title')||'سایر',isBroadcastArea=/^(?:c\/)?[a-z]{2}(?:\s*[,;]\s*(?:c\/)?[a-z]{2})*$/i.test(rawGroup),area=rawGroup.replace(/c\//gi,'').trim();
-    meta={name:name||get('tvg-name')||'شبکه بدون نام',logo:get('tvg-logo'),group:isBroadcastArea?'شبکه‌های فارسی':rawGroup,country:get('tvg-country')||(isBroadcastArea?area:''),language:get('tvg-language'),id:get('tvg-id')};
-   }else if(line.startsWith('#')){if(/^#EXTGRP:/i.test(line)&&meta)meta.group=line.slice(line.indexOf(':')+1).trim()||meta.group;else if(/^#EXTVLCOPT:http-user-agent=/i.test(line)&&meta){const ua=line.slice(line.indexOf('=')+1).trim().replace(/^['"]|['"]$/g,'');if(ua&&!/[\r\n]/.test(ua))meta.userAgent=ua.slice(0,512)}}
+    meta={name:name||get('tvg-name')||'شبکه بدون نام',logo:get('tvg-logo'),group:isBroadcastArea?'شبکه‌های فارسی':rawGroup,country:get('tvg-country')||(isBroadcastArea?area:''),language:get('tvg-language'),id:get('tvg-id'),headers:{}};
+    const ua=get('http-user-agent')||get('user-agent');if(ua)meta.userAgent=ua;
+    const ref=get('http-referrer')||get('http-referer')||get('referer');if(ref)meta.referer=ref;
+    const origin=get('http-origin')||get('origin');if(origin)meta.origin=origin;
+    const headerText=get('http-header');if(headerText&&window.NaghmeIPTVEngine)Object.assign(meta.headers,window.NaghmeIPTVEngine.parseHeaderOption(headerText));
+   }else if(line.startsWith('#')){
+    if(/^#EXTGRP:/i.test(line)&&meta)meta.group=line.slice(line.indexOf(':')+1).trim()||meta.group;
+    else if(/^#EXTVLCOPT:/i.test(line)&&meta){
+     const option=line.slice(line.indexOf(':')+1),eq=option.indexOf('='),key=(eq<0?option:option.slice(0,eq)).trim().toLowerCase(),value=(eq<0?'':option.slice(eq+1)).trim().replace(/^['"]|['"]$/g,'');
+     if(key==='http-user-agent'||key==='user-agent')meta.userAgent=value.slice(0,512);
+     else if(key==='http-referrer'||key==='http-referer'||key==='referer')meta.referer=value.slice(0,2048);
+     else if(key==='http-origin'||key==='origin')meta.origin=value.slice(0,2048);
+     else if(key==='http-header'&&window.NaghmeIPTVEngine)Object.assign(meta.headers,window.NaghmeIPTVEngine.parseHeaderOption(value));
+    }else if(/^#EXTHTTP:/i.test(line)&&meta&&window.NaghmeIPTVEngine){
+     try{const parsed=JSON.parse(line.slice(line.indexOf(':')+1));Object.assign(meta.headers,window.NaghmeIPTVEngine.normalizeHeaders(parsed))}catch{}
+    }
+   }
    else{const m=meta||{name:line,group:'سایر'};add(m.name,line,m);meta=null}
   }
   return out;
@@ -803,7 +823,10 @@ async function attachIPTVPlayer(force){
    // تا manifest از Worker بازنویسی شود و segmentها از مسیر مجاز دریافت شوند.
    const Hls=await loadHlsLibrary();if(stale())return;
    if(!Hls.isSupported())throw new Error('این دستگاه از پخش HLS پشتیبانی نمی‌کند.');
-   const h=new Hls({enableWorker:true,lowLatencyMode:false,manifestLoadingTimeOut:20000,levelLoadingTimeOut:20000,maxBufferLength:30,backBufferLength:30});iptvHls=h;let tries=0;
+   const channelHeaders=window.NaghmeIPTVEngine?window.NaghmeIPTVEngine.headersForWeb(ch.headers||{}):{};
+   const h=new Hls({enableWorker:true,lowLatencyMode:false,manifestLoadingTimeOut:20000,levelLoadingTimeOut:20000,maxBufferLength:30,backBufferLength:30,
+    xhrSetup:function(xhr){Object.keys(channelHeaders).forEach(function(name){try{xhr.setRequestHeader(name,channelHeaders[name])}catch(error){console.warn('[Naghme IPTV] header blocked by browser:',name)}})}
+   });iptvHls=h;let tries=0;
    h.on(Hls.Events.ERROR,(_,d)=>{if(stale()||iptvHls!==h||!d.fatal)return;
     if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&tries++<3){setIPTVStatus('خطای دریافت جریان؛ تلاش دوباره…');try{h.startLoad()}catch{}return}
     if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&tries++<3){try{h.recoverMediaError()}catch{}return}

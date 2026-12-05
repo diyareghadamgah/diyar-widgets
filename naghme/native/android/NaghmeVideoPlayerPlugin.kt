@@ -323,6 +323,21 @@ class NaghmeVideoPlayerPlugin : Plugin() {
                 val requestedUserAgent = call.getString("userAgent")?.trim()
                     ?.takeIf { it.isNotEmpty() && it.length <= 512 && !it.contains('\r') && !it.contains('\n') }
                 iptvHttpFactory?.setUserAgent(requestedUserAgent ?: "VLC/3.0.20 LibVLC/3.0.20")
+                // Televizo-style per-channel HTTP headers. Clear the previous channel's values first.
+                val requestHeaders = linkedMapOf<String, String>()
+                val suppliedHeaders = call.getObject("headers")
+                suppliedHeaders?.keys()?.forEach { rawName ->
+                    val name = rawName.trim()
+                    val value = suppliedHeaders.optString(rawName, "").trim()
+                    val validName = name.isNotEmpty() && name.length <= 80 && name.all { it.isLetterOrDigit() || "!#$%&'*+-.^_`|~".contains(it) }
+                    if (validName && value.isNotEmpty() && value.length <= 4096 &&
+                        !value.contains('\r') && !value.contains('\n') &&
+                        !name.equals("Host", true) && !name.equals("Content-Length", true) &&
+                        !name.equals("Connection", true)) {
+                        requestHeaders[name] = value
+                    }
+                }
+                iptvHttpFactory?.setDefaultRequestProperties(requestHeaders)
                 val mimeType = call.getString("mimeType")?.trim()?.takeIf { it.isNotEmpty() }
                 val mediaItem = MediaItem.Builder().setUri(url).apply {
                     if (mimeType != null) setMimeType(mimeType)
