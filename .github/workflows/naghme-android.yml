@@ -55,8 +55,8 @@ jobs:
       - name: Install dependencies
         run: npm install
         
-      - name: Run unit tests
-        run: npm test
+      - name: Test IPTV engine
+        run: node tests/iptv-engine.test.js
 
       - name: Build web assets
         run: |
