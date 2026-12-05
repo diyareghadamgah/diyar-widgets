@@ -11,9 +11,9 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="js/vendor/jszip.min.js?v=52"></script>
-<script src="js/vendor/qrcode.js?v=52"></script>
-<link rel="stylesheet" href="css/style.css?v=52">
+<script src="js/vendor/jszip.min.js?v=53"></script>
+<script src="js/vendor/qrcode.js?v=53"></script>
+<link rel="stylesheet" href="css/style.css?v=53">
 <meta name="color-scheme" content="light">
 </head>
 <body>
@@ -213,38 +213,38 @@
   </main>
 </div>
 
-<script src="js/registry.js?v=52"></script>
-<script src="js/hijri.js?v=52"></script>
-<script src="js/shared.js?v=52"></script>
-<script src="js/themed.js?v=52"></script>
-<script src="js/events.js?v=52"></script>
-<script src="js/templates/royal.js?v=52"></script>
-<script src="js/templates/nightsky.js?v=52"></script>
-<script src="js/templates/turquoise.js?v=52"></script>
-<script src="js/templates/rosegold.js?v=52"></script>
-<script src="js/templates/classic.js?v=52"></script>
-<script src="js/templates/light.js?v=52"></script>
-<script src="js/templates/blackgold.js?v=52"></script>
-<script src="js/templates/ribbon.js?v=52"></script>
-<script src="js/templates/dailyoccasion.js?v=52"></script>
-<script src="js/templates/occasions/ramadan.js?v=52"></script>
-<script src="js/templates/occasions/muharram.js?v=52"></script>
-<script src="js/templates/occasions/eid.js?v=52"></script>
-<script src="js/templates/occasions/ghadir.js?v=52"></script>
-<script src="js/templates/occasions/shaban15.js?v=52"></script>
-<script src="js/templates/occasions/milad.js?v=52"></script>
-<script src="js/templates/occasions/shahadat.js?v=52"></script>
-<script src="js/templates/occasions/fatemiyeh.js?v=52"></script>
-<script src="js/templates/occasions/qadr.js?v=52"></script>
-<script src="js/templates/occasions/jome.js?v=52"></script>
-<script src="js/templates/occasions/nowruz.js?v=52"></script>
-<script src="js/templates/occasions/yalda.js?v=52"></script>
-<script src="js/templates/occasions/melli.js?v=52"></script>
-<script src="js/templates/occasions/mothersday.js?v=52"></script>
-<script src="js/templates/occasions/fathersday.js?v=52"></script>
-<script src="js/app.js?v=52"></script>
-<script src="js/accordion.js?v=52"></script>
-<script src="js/features.js?v=52"></script>
+<script src="js/registry.js?v=53"></script>
+<script src="js/hijri.js?v=53"></script>
+<script src="js/shared.js?v=53"></script>
+<script src="js/themed.js?v=53"></script>
+<script src="js/events.js?v=53"></script>
+<script src="js/templates/royal.js?v=53"></script>
+<script src="js/templates/nightsky.js?v=53"></script>
+<script src="js/templates/turquoise.js?v=53"></script>
+<script src="js/templates/rosegold.js?v=53"></script>
+<script src="js/templates/classic.js?v=53"></script>
+<script src="js/templates/light.js?v=53"></script>
+<script src="js/templates/blackgold.js?v=53"></script>
+<script src="js/templates/ribbon.js?v=53"></script>
+<script src="js/templates/dailyoccasion.js?v=53"></script>
+<script src="js/templates/occasions/ramadan.js?v=53"></script>
+<script src="js/templates/occasions/muharram.js?v=53"></script>
+<script src="js/templates/occasions/eid.js?v=53"></script>
+<script src="js/templates/occasions/ghadir.js?v=53"></script>
+<script src="js/templates/occasions/shaban15.js?v=53"></script>
+<script src="js/templates/occasions/milad.js?v=53"></script>
+<script src="js/templates/occasions/shahadat.js?v=53"></script>
+<script src="js/templates/occasions/fatemiyeh.js?v=53"></script>
+<script src="js/templates/occasions/qadr.js?v=53"></script>
+<script src="js/templates/occasions/jome.js?v=53"></script>
+<script src="js/templates/occasions/nowruz.js?v=53"></script>
+<script src="js/templates/occasions/yalda.js?v=53"></script>
+<script src="js/templates/occasions/melli.js?v=53"></script>
+<script src="js/templates/occasions/mothersday.js?v=53"></script>
+<script src="js/templates/occasions/fathersday.js?v=53"></script>
+<script src="js/app.js?v=53"></script>
+<script src="js/accordion.js?v=53"></script>
+<script src="js/features.js?v=53"></script>
 <script>
 (function(){
   const nav = document.getElementById('pageNav');
@@ -294,19 +294,22 @@
 </script>
 
 <script>
-// ثبت Service Worker + پیام به‌روزرسانی
+// ثبت Service Worker + به‌روزرسانی خودکار
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
-      setInterval(() => reg.update().catch(()=>{}), 60000);
+      setInterval(() => reg.update().catch(()=>{}), 30*60*1000);
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener('statechange', () => {
           if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            try {
-              window.__say && window.__say('نسخهٔ جدید در دسترس است. برای به‌روزرسانی صفحه را ببندید و باز کنید.', 'warn', 12000);
-            } catch(_) {}
             try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch(_) {}
           }
         });
