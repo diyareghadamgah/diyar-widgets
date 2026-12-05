@@ -1201,7 +1201,7 @@ function updateIPTVNow(){
  const a=IPTV.current,v=$('#iptvVideo');
  v.hidden=!a;$('#tvph').hidden=!!a;
  $('#tvName').textContent=a?a.name:'شبکه‌ای انتخاب نشده';
- $('#tvGroup').textContent=a?iptvGroupDisplay(a.group||'سایر')+(a.country?' • '+a.country):'';
+ $('#tvGroup').textContent=a?iptvGroupDisplay(a.group||'سایر')+(a.country?' • '+a.country:''):'';
  $('#tvRetry').disabled=!a;$('#tvFs').disabled=!a;const overlay=$('#tvFsOverlay');if(overlay)overlay.disabled=!a;
  const panel=$('#iptvEpgPanel');if(panel){
   const epg=iptvEpgForChannel(a),cur=epg.current,nxt=epg.next;
