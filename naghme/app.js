@@ -35,7 +35,7 @@ const IPTV_EV_URL='https://eviptv.com/m3u/hasbahca_iptv.m3u';
 // فهرست فارسی نکسا؛ منبع مکمل و مستقل، در صورت قطع‌شدن بدون اختلال در منابع اصلی.
 const IPTV_NEXA_URL='https://raw.githubusercontent.com/itsyebekhe/nexa/main/playlist.m3u';
 // آرشیو جهانی تکمیلی: بیش از ۳۱ هزار کانال فهرست‌شده؛ فعال‌بودن هر استریم تضمین‌شده نیست.
-const IPTV_NEXUS_INDEX_URL='https://duckkota.github.io/iptv/playlists/index.m3u';
+const IPTV_NEXUS_INDEX_URL='https://dearbulut.github.io/iptv/playlists/best.m3u';
 // دسته‌های مستقل جهانی از iptv-org؛ با انتخاب کاربر به فهرست اصلی اضافه می‌شوند.
 const IPTV_GLOBAL_CATEGORY_SOURCES=[
  {url:'https://iptv-org.github.io/iptv/categories/sports.m3u',name:'شبکه‌های ورزشی جهانی'},
