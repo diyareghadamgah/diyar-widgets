@@ -496,164 +496,132 @@ async function restoreCustomLogo(){
 
 (function restoreOffset(){let saved=null;try{saved=localStorage.getItem('calendar-lunar-offset');}catch(_){}if(saved!==null&&/^-?\d+$/.test(saved))offEl.value=Math.max(-2,Math.min(2,+saved));})();
 function fileInput(inputId,which,previewId){
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  inp.onchange = e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) { e.target.value = ''; return; }
-    const fail = m => { e.target.value = ''; (window.__say ? window.__say(m,'err',8000) : alert(m)); };
-    // پسوند و MIME محدود نمی‌شوند؛ رمزگشایی به مرورگر سپرده می‌شود.
-    if (f.size > 20 * 1024 * 1024) { fail('حجم تصویر بیش از ۲۰ مگابایت است.'); return; }
-    if (blobUrls[which]) { try { URL.revokeObjectURL(blobUrls[which]); } catch(_) {} blobUrls[which] = null; }
-    let selectedBlob = f;
-    let activeUrl = URL.createObjectURL(f);
-    blobUrls[which] = activeUrl;
-    const im = new Image();
-    let settled = false;
-    let fallbackAttempted = false;
-    const showImage = (url) => {
-      activeUrl = url;
-      blobUrls[which] = url;
-      im.onload = () => {
-        if (settled) return;
-        settled = true;
-        try {
-          if (!im.naturalWidth || !im.naturalHeight) throw new Error('Invalid image dimensions');
-          if (which === 'photo' && (im.naturalWidth < 400 || im.naturalHeight < 400) && window.__say) {
-            window.__say('هشدار: وضوح تصویر پایین است (' + fa(im.naturalWidth) + '×' + fa(im.naturalHeight) + ').','warn',9000);
+  const inp=document.getElementById(inputId);
+  if(!inp)return;
+  inp.onchange=async e=>{
+    const f=e.target.files&&e.target.files[0];
+    if(!f){e.target.value='';return;}
+    const fail=m=>{e.target.value='';(window.__say?window.__say(m,'err',10000):alert(m));};
+    if(f.size>20*1024*1024){fail('حجم تصویر بیش از ۲۰ مگابایت است.');return;}
+    if(blobUrls[which]){try{URL.revokeObjectURL(blobUrls[which]);}catch(_){}blobUrls[which]=null;}
+
+    let chosenBlob=f;
+    let completed=false;
+    const finish=async(img,url)=>{
+      if(completed)return;
+      completed=true;
+      try{
+        if(!img.naturalWidth||!img.naturalHeight)throw new Error('Image has no dimensions');
+        if(which==='logo'){
+          logo=img;
+          const status=document.getElementById('logoStatus');
+          if(status)status.textContent='لوگو بارگذاری شد؛ در حال ذخیره برای همین مرورگر…';
+          try{
+            await storeCustomLogo(chosenBlob);
+            if(status)status.textContent='لوگوی اختصاصی ذخیره شد و در مراجعه بعدی نیز باقی می‌ماند.';
+          }catch(err){
+            console.warn('Custom logo persistence failed:',err);
+            if(status)status.textContent='لوگو فعال شد، اما ذخیره دائمی در این مرورگر ممکن نشد.';
           }
-          if (which === 'logo') {
-            logo = im;
-            const status=document.getElementById('logoStatus');
-            if(status)status.textContent='لوگو بارگذاری شد؛ در حال ذخیره برای همین مرورگر…';
-            storeCustomLogo(selectedBlob).then(()=>{
-              if(status)status.textContent='لوگوی اختصاصی ذخیره شد و در مراجعه بعدی نیز باقی می‌ماند.';
-            }).catch(err=>{
-              console.warn('Custom logo persistence failed:',err);
-              if(status)status.textContent='لوگو فعلاً فعال است، اما ذخیره دائمی در این مرورگر ممکن نشد.';
-            });
-          } else { photo = im; photoZoom = 1; photoX = 0; photoY = 0; updatePhotoUI(); }
-          const box = document.getElementById(previewId);
-          if (box) { box.hidden = false; const img = box.querySelector('img'); if (img) img.src = url; }
-          render();
-          requestAnimationFrame(() => { try { render(); } catch(err) { console.error(err); } });
-          e.target.value = '';
-        } catch (err) {
-          console.error(err);
-          try { URL.revokeObjectURL(url); } catch(_) {}
-          blobUrls[which] = null;
-          fail('تصویر انتخاب شد، اما پردازش آن ناموفق بود. لطفاً یک فایل تصویری معتبر انتخاب کنید.');
+        }else{
+          photo=img;photoZoom=1;photoX=0;photoY=0;updatePhotoUI();
         }
-      };
-      im.onerror = async () => {
-        if (settled) return;
-        if (!fallbackAttempted) {
-          fallbackAttempted = true;
-          const name = (f.name || '').toLowerCase();
-          const type = (f.type || '').toLowerCase();
-          const isHeic = /\.(heic|heif)$/.test(name) || /heic|heif/.test(type);
-          const isTiff = /\.(tif|tiff)$/.test(name) || /tiff?/.test(type);
-          try {
-            let converted = null;
-            // HEIC/HEIF: تبدیل اختصاصی به JPEG
-            if (isHeic) {
-              if (!window.heic2any) {
-                await new Promise((resolve, reject) => {
-                  const script = document.createElement('script');
-                  script.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-                  script.onload = resolve;
-                  script.onerror = () => reject(new Error('HEIC decoder unavailable'));
-                  document.head.appendChild(script);
-                });
-              }
-              const result = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: 0.92 });
-              converted = Array.isArray(result) ? result[0] : result;
-            } else if (isTiff) {
-              // TIFF: رمزگشایی با UTIF و تبدیل به PNG
-              if (!window.UTIF) {
-                await new Promise((resolve, reject) => {
-                  const script = document.createElement('script');
-                  script.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
-                  script.onload = resolve;
-                  script.onerror = () => reject(new Error('TIFF decoder unavailable'));
-                  document.head.appendChild(script);
-                });
-              }
-              const bytes = new Uint8Array(await f.arrayBuffer());
-              const ifds = window.UTIF.decode(bytes);
-              if (!ifds || !ifds.length) throw new Error('Invalid TIFF');
-              window.UTIF.decodeImage(bytes, ifds[0]);
-              const rgba = window.UTIF.toRGBA8(ifds[0]);
-              const canvas = document.createElement('canvas');
-              canvas.width = ifds[0].width;
-              canvas.height = ifds[0].height;
-              const ctx = canvas.getContext('2d');
-              const pixels = ctx.createImageData(canvas.width, canvas.height);
-              pixels.data.set(rgba);
-              ctx.putImageData(pixels, 0, 0);
-              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-              if (!converted) throw new Error('TIFF conversion failed');
-            } else if (window.createImageBitmap) {
-              // تلاش دوم با decoder داخلی مرورگر؛ شکست این روش مانع تلاش FileReader نمی‌شود.
-              try {
-                const bitmap = await createImageBitmap(f);
-                const canvas = document.createElement('canvas');
-                canvas.width = bitmap.width;
-                canvas.height = bitmap.height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(bitmap, 0, 0);
-                bitmap.close && bitmap.close();
-                converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-              } catch (bitmapError) {
-                console.warn('createImageBitmap fallback failed:', bitmapError);
-              }
-            }
-            // برخی WebViewهای اندروید Blob URL را درست به Image تحویل نمی‌دهند؛
-            // تلاش نهایی با Data URL و FileReader برای فرمت‌های پشتیبانی‌شده توسط مرورگر.
-            if (!converted) {
-              const dataUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
-                reader.readAsDataURL(f);
-              });
-              const probe = new Image();
-              await new Promise((resolve, reject) => {
-                probe.onload = resolve;
-                probe.onerror = () => reject(new Error('Data URL image decode failed'));
-                probe.src = dataUrl;
-              });
-              // If the browser can decode the data URL, use it directly.
-              // Do not require canvas.toBlob for ordinary JPEG/PNG files.
-              try { URL.revokeObjectURL(activeUrl); } catch(_) {}
-              selectedBlob = f;
-              settled = false;
-              showImage(dataUrl);
-              im.src = dataUrl;
-              return;
-            }
-            if (converted) {
-              selectedBlob = converted;
-              const normalizedUrl = URL.createObjectURL(converted);
-              try { URL.revokeObjectURL(activeUrl); } catch(_) {}
-              settled = false;
-              showImage(normalizedUrl);
-              im.src = normalizedUrl;
-              return;
-            }
-          } catch (err) {
-            console.warn('Image format conversion failed:', err);
-          }
-        }
-        if (settled) return;
-        settled = true;
-        try { URL.revokeObjectURL(activeUrl); } catch(_) {}
-        blobUrls[which] = null;
-        fail('بارگذاری لوگو/تصویر ناموفق بود. نام: ' + (f.name || 'بدون نام') + '؛ نوع: ' + (f.type || 'نامشخص') + '؛ حجم: ' + Math.round(f.size/1024) + ' کیلوبایت. فایل باید واقعاً تصویر باشد و رمزگذاری یا خرابی نداشته باشد.');
-      };
-      im.src = url;
+        const box=document.getElementById(previewId);
+        if(box){box.hidden=false;const preview=box.querySelector('img');if(preview)preview.src=url;}
+        blobUrls[which]=url;
+        render();
+        requestAnimationFrame(()=>{try{render();}catch(err){console.error(err);}});
+      }catch(err){
+        console.error('Image apply failed:',err);
+        fail('تصویر باز شد، اما در اعمال آن به تقویم خطا رخ داد.');
+      }finally{e.target.value='';}
     };
-    showImage(activeUrl);
+
+    const loadUrl=(url,blob,onError)=>{
+      const candidate=new Image();
+      candidate.onload=()=>finish(candidate,url);
+      candidate.onerror=()=>{if(onError)onError();};
+      candidate.src=url;
+    };
+
+    // ابتدا Data URL: در برخی نسخه‌های Android WebView، blob: URL از فایل‌گزین درست خوانده نمی‌شود.
+    let dataUrl=null;
+    try{
+      dataUrl=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error||new Error('FileReader failed'));
+        reader.readAsDataURL(f);
+      });
+      loadUrl(dataUrl,f,async()=>{
+        if(completed)return;
+        await convertFallback();
+      });
+    }catch(err){
+      console.warn('FileReader image load failed:',err);
+      await convertFallback();
+    }
+
+    async function convertFallback(){
+      if(completed)return;
+      const name=(f.name||'').toLowerCase();
+      const type=(f.type||'').toLowerCase();
+      const isHeic=/\.(heic|heif)$/.test(name)||/heic|heif/.test(type);
+      const isTiff=/\.(tif|tiff)$/.test(name)||/tiff?/.test(type);
+      try{
+        let converted=null;
+        if(isHeic){
+          if(!window.heic2any){
+            await new Promise((resolve,reject)=>{
+              const script=document.createElement('script');
+              script.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+              script.onload=resolve;script.onerror=()=>reject(new Error('HEIC decoder unavailable'));
+              document.head.appendChild(script);
+            });
+          }
+          const result=await window.heic2any({blob:f,toType:'image/png',quality:0.95});
+          converted=Array.isArray(result)?result[0]:result;
+        }else if(isTiff){
+          if(!window.UTIF){
+            await new Promise((resolve,reject)=>{
+              const script=document.createElement('script');
+              script.src='https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
+              script.onload=resolve;script.onerror=()=>reject(new Error('TIFF decoder unavailable'));
+              document.head.appendChild(script);
+            });
+          }
+          const bytes=new Uint8Array(await f.arrayBuffer());
+          const pages=window.UTIF.decode(bytes);
+          if(!pages||!pages.length)throw new Error('Invalid TIFF');
+          window.UTIF.decodeImage(bytes,pages[0]);
+          const rgba=window.UTIF.toRGBA8(pages[0]);
+          const canvas=document.createElement('canvas');
+          canvas.width=pages[0].width;canvas.height=pages[0].height;
+          const ctx=canvas.getContext('2d');
+          const pixels=ctx.createImageData(canvas.width,canvas.height);
+          pixels.data.set(rgba);ctx.putImageData(pixels,0,0);
+          converted=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        }else if(window.createImageBitmap){
+          const bitmap=await createImageBitmap(f);
+          const canvas=document.createElement('canvas');
+          canvas.width=bitmap.width;canvas.height=bitmap.height;
+          const ctx=canvas.getContext('2d');
+          if(!ctx)throw new Error('Canvas context unavailable');
+          ctx.drawImage(bitmap,0,0);
+          if(bitmap.close)bitmap.close();
+          converted=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        }
+        if(converted){
+          chosenBlob=converted;
+          const url=URL.createObjectURL(converted);
+          loadUrl(url,converted,()=>fail('فایل انتخاب شد اما مرورگر نتوانست تصویر تبدیل‌شده را باز کند.'));
+          return;
+        }
+      }catch(err){console.warn('Image conversion fallback failed:',err);}
+      if(!completed){
+        fail('بارگذاری تصویر ناموفق بود. نام: '+(f.name||'بدون نام')+'؛ نوع: '+(f.type||'نامشخص')+'؛ حجم: '+Math.round(f.size/1024)+' کیلوبایت. فایل ممکن است خراب، رمزگذاری‌شده یا از نوعی باشد که مرورگر قادر به رمزگشایی آن نیست.');
+      }
+    }
   };
 }
 fileInput('logo','logo','logoPreview');
