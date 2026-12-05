@@ -599,10 +599,33 @@ function fileInput(inputId,which,previewId){
               const canvas = document.createElement('canvas');
               canvas.width = bitmap.width;
               canvas.height = bitmap.height;
-              canvas.getContext('2d').drawImage(bitmap, 0, 0);
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(bitmap, 0, 0);
               bitmap.close && bitmap.close();
               converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
               if (!converted) throw new Error('Image normalization failed');
+            }
+            // برخی WebViewهای اندروید Blob URL را درست به Image تحویل نمی‌دهند؛
+            // تلاش نهایی با Data URL و FileReader برای فرمت‌های پشتیبانی‌شده توسط مرورگر.
+            if (!converted) {
+              const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+                reader.readAsDataURL(f);
+              });
+              const probe = new Image();
+              await new Promise((resolve, reject) => {
+                probe.onload = resolve;
+                probe.onerror = () => reject(new Error('Data URL image decode failed'));
+                probe.src = dataUrl;
+              });
+              const canvas = document.createElement('canvas');
+              canvas.width = probe.naturalWidth;
+              canvas.height = probe.naturalHeight;
+              canvas.getContext('2d').drawImage(probe, 0, 0);
+              converted = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+              if (!converted) throw new Error('Data URL normalization failed');
             }
             if (converted) {
               selectedBlob = converted;
@@ -621,7 +644,7 @@ function fileInput(inputId,which,previewId){
         settled = true;
         try { URL.revokeObjectURL(activeUrl); } catch(_) {}
         blobUrls[which] = null;
-        fail('این فایل تصویری در این مرورگر قابل تبدیل نیست یا خراب است. فرمت‌های متداول و HEIC/HEIF و TIFF پشتیبانی می‌شوند؛ فایل رمزگذاری‌شده یا ناشناخته ممکن است نیاز به تبدیل داشته باشد.');
+        fail('بارگذاری لوگو/تصویر ناموفق بود. نام: ' + (f.name || 'بدون نام') + '؛ نوع: ' + (f.type || 'نامشخص') + '؛ حجم: ' + Math.round(f.size/1024) + ' کیلوبایت. فایل باید واقعاً تصویر باشد و رمزگذاری یا خرابی نداشته باشد.');
       };
       im.src = url;
     };
