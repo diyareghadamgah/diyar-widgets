@@ -383,7 +383,12 @@ async function loadIPTV(force=false){
    if(!parsed.length&&url!==IPTV_DEFAULT_URL&&/^#EXTM3U\b/i.test(String(body||'').trimStart())&&/#EXT-X-(?:STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE|PLAYLIST-TYPE)/i.test(body))parsed=[iptvDirectMediaChannel(url)];
    if(url===IPTV_DEFAULT_URL&&parsed.length<1000)throw new Error('فهرست اصلی جهانی ناقص است؛ فقط '+fa(parsed.length)+' شبکه دریافت شد. دریافت منابع مکمل جایگزین فهرست اصلی نمی‌شود.');
    const stats={url,rawLines:String(body||'').split(/\r?\n/).length,extinf:(String(body||'').match(/^#EXTINF:/gim)||[]).length,parsed:parsed.length};
-   return {channels:parsed.map(channel=>({...channel,sourceUrl:url})),stats};
+   const sourceConfig=(IPTV.extraUrls||[]).find(item=>item&&item.url===url)||{};
+   const sourceHeaders=window.NaghmeIPTVEngine?window.NaghmeIPTVEngine.normalizeHeaders(sourceConfig.headers||{}):(sourceConfig.headers||{});
+   return {channels:parsed.map(channel=>{
+    const mergedHeaders=window.NaghmeIPTVEngine?window.NaghmeIPTVEngine.normalizeHeaders({...sourceHeaders,...(channel.headers||{})}):Object.assign({},sourceHeaders,channel.headers||{});
+    return {...channel,sourceUrl:url,headers:mergedHeaders,userAgent:channel.userAgent||mergedHeaders['User-Agent']||''};
+   }),stats};
   }));
   const mainPlaylistIndex=uniqueUrls.indexOf(IPTV_DEFAULT_URL);
   const mainFailed=IPTV.url===IPTV_DEFAULT_URL&&mainPlaylistIndex>=0&&results[mainPlaylistIndex]?.status!=='fulfilled';
@@ -730,6 +735,25 @@ async function addXtreamIPTVSource(){
  if(count)toast('منبع Xtream اضافه شد؛ '+fa(count)+' شبکه دریافت شد.');
  else{IPTV.error='منبع Xtream اضافه شد اما فهرست شبکه‌ها دریافت نشد؛ اطلاعات ورود، قالب خروجی یا دسترسی سرور را بررسی کن.';iptvRefresh();toast('فهرست Xtream دریافت نشد؛ منبع ذخیره شده است.')}
 }
+async function editIPTVSourceHeaders(url){
+ if(!window.NaghmeIPTVEngine){toast('موتور IPTV بارگذاری نشده است.');return}
+ try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
+ const source=IPTV.extraUrls.find(item=>item&&item.url===url);
+ if(!source)return toast('منبع پیدا نشد.');
+ const current=Object.entries(window.NaghmeIPTVEngine.normalizeHeaders(source.headers||{})).map(([k,v])=>k+': '+v).join('\n');
+ const raw=prompt('هدرهای اختصاصی این منبع را وارد کن؛ هر هدر در یک خط و با قالب Name: Value. برای حذف همه، متن را خالی بگذار.\nنمونه: Authorization: Bearer TOKEN\nReferer: https://example.com/',current);
+ if(raw===null)return;
+ const headers={};
+ for(const line of raw.split(/[\r\n]+/)){
+  const parsed=window.NaghmeIPTVEngine.parseHeaderOption(line);
+  Object.assign(headers,parsed);
+ }
+ source.headers=window.NaghmeIPTVEngine.normalizeHeaders(headers);
+ await kvSet('iptvExtraUrls',IPTV.extraUrls);
+ IPTV.loadedAt=0;
+ await loadIPTV(true);
+ toast('هدرهای منبع ذخیره و فهرست دوباره بارگذاری شد.');
+}
 async function removeXtreamIPTVSource(url){
  if(!confirm('این منبع Xtream و شبکه‌های دریافت‌شده از آن حذف شوند؟ سایر فهرست‌ها حفظ می‌شوند.'))return;
  if(IPTV.current&&IPTV.current.sourceUrl===url){
@@ -765,7 +789,9 @@ async function manageIPTVPlaylist(){
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['🗂 شبکه‌های دستی ('+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+')',()=>manageDirectIPTVChannels()]
  ];
- const xtreamSources=(IPTV.extraUrls||[]).filter(x=>x&&x.type==='xtream');
+ const configuredSources=(IPTV.extraUrls||[]).filter(x=>x&&x.url);
+ configuredSources.forEach(source=>actions.push(['⚙️ هدرهای اختصاصی '+(source.name||'منبع IPTV'),()=>editIPTVSourceHeaders(source.url)]));
+ const xtreamSources=configuredSources.filter(x=>x.type==='xtream');
  xtreamSources.forEach(source=>actions.push(['🗑 حذف منبع '+(source.name||'Xtream'),()=>removeXtreamIPTVSource(source.url)]));
  if(files.length){
   actions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
