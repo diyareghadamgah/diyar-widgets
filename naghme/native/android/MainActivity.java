@@ -24,13 +24,13 @@ public class MainActivity extends BridgeActivity {
                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 case KeyEvent.KEYCODE_MEDIA_NEXT:
                 case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
-                    if (webView != null) {
-                        String js = "javascript:(function(){" +
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        String js = "(function(){" +
                             "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
                             "document.activeElement.dispatchEvent(e);" +
                             "document.dispatchEvent(e);" +
                             "})()";
-                        webView.evaluateJavascript(js, null);
+                        getBridge().getWebView().evaluateJavascript(js, null);
                     }
                     return true;
             }
