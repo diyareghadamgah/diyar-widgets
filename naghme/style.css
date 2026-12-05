@@ -1596,3 +1596,11 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
  body.mode-radio .radio-settings-anchor{position:relative!important;z-index:830!important}
  body.mode-radio .radio-settings-panel{position:absolute!important;top:calc(100% + 8px)!important;right:0!important;z-index:99999!important;max-height:min(60dvh,520px)!important}
 }
+
+/* IPTV EPG guide */
+.iptv-epg-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;background:var(--panel,rgba(255,255,255,.035));font-size:.88rem}
+.iptv-epg-panel>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.iptv-epg-panel small,.iptv-epg-muted{color:var(--muted,#999);font-size:.78rem}
+.iptv-epg-panel b{font-weight:700;overflow-wrap:anywhere}
+.iptv-epg-panel span{color:var(--muted,#aaa);font-size:.8rem;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:520px){.iptv-epg-panel{grid-template-columns:1fr}}

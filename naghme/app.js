@@ -163,7 +163,7 @@ const iptvCountryCache=new Map();
 const iptvCountryAliases={IR:'ایران',US:'آمریکا',RU:'روسیه',SU:'شوروی',GB:'بریتانیا',UK:'بریتانیا',TR:'ترکیه',DE:'آلمان',CN:'چین',IN:'هند',BR:'برزیل',CA:'کانادا',AU:'استرالیا',FR:'فرانسه',IT:'ایتالیا',JP:'ژاپن',SA:'عربستان سعودی',AE:'امارات متحده عربی',EG:'مصر',IQ:'عراق',PK:'پاکستان',PS:'فلسطین',QA:'قطر',KW:'کویت',BH:'بحرین',OM:'عمان',NZ:'نیوزیلند',NL:'هلند',GR:'یونان',ES:'اسپانیا',PT:'پرتغال',PL:'لهستان',RO:'رومانی',RS:'صربستان',AL:'آلبانی',AM:'ارمنستان',GE:'گرجستان',DK:'دانمارک',FI:'فنلاند',IS:'ایسلند',NO:'نروژ',HU:'مجارستان',BG:'بلغارستان',CL:'شیلی',CO:'کلمبیا',MX:'مکزیک',MA:'مراکش',ID:'اندونزی',MY:'مالزی',PH:'فیلیپین',SG:'سنگاپور',HK:'هنگ‌کنگ'};
 function iptvCountryLabel(code){code=String(code||'').toUpperCase();return iptvCountryAliases[code]||iptvCountryName(code).fa||code}
 function iptvFlag(code){return [...String(code||'').toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}
-const IPTV={url:IPTV_DEFAULT_URL,iranUrl:'https://iptv-org.github.io/iptv/countries/ir.m3u',channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,query:'',filtered:[],shown:0,sig:'',chipSig:''};
+const IPTV={url:IPTV_DEFAULT_URL,iranUrl:'https://iptv-org.github.io/iptv/countries/ir.m3u',channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,epgSources:[],epgLoadedAt:0,epgProgrammes:[],epgChannels:[],epgLoading:false,epgError:'',query:'',filtered:[],shown:0,sig:'',chipSig:''};
 window.IPTV=IPTV; // دسترسی امن پلیر بومی به فهرست کانال‌ها
 let iptvHls=null,iptvHlsLoader=null,iptvDash=null,iptvDashLoader=null,iptvAttached='',iptvToken=0,iptvLoadGeneration=0,iptvOn=false,iptvBuilt=false,iptvQT=0;
 let iptvScreenWakeLock=null,iptvWakeBound=false;
@@ -711,6 +711,49 @@ async function testIPTVSourceHealth(){
  }
  sheet('گزارش سلامت منابع IPTV',actions,'پایان آزمایش '+fa(results.length)+' منبع\n🟢 فعال: '+fa(active)+'  •  🟡 خالی: '+fa(empty)+'  •  🔴 ناموفق: '+fa(failed)+'\n\nاین تست فقط دریافت فایل فهرست و استخراج کانال‌ها را بررسی می‌کند؛ پخش زندهٔ تک‌تک کانال‌ها را تضمین نمی‌کند.');
 }
+async function manageIPTVEPG(){
+ try{IPTV.epgSources=await kvGet('iptvEpgSources')||[]}catch{IPTV.epgSources=[]}
+ const actions=[
+  ['＋ افزودن نشانی XMLTV / EPG',async()=>{
+   const url=prompt('نشانی کامل فایل XMLTV (معمولاً با پسوند xml):','https://');if(url===null)return;
+   let parsed;try{parsed=new URL(url)}catch{return toast('نشانی معتبر نیست.')}
+   if(!/^https?:$/.test(parsed.protocol))return toast('فقط نشانی HTTP یا HTTPS پشتیبانی می‌شود.');
+   const name=prompt('نام این راهنمای برنامه‌ها:','راهنمای برنامه‌ها')||'راهنمای برنامه‌ها';
+   if(IPTV.epgSources.some(x=>x.url===parsed.href))return toast('این منبع قبلاً ثبت شده است.');
+   IPTV.epgSources.push({url:parsed.href,name:name.slice(0,100)});await kvSet('iptvEpgSources',IPTV.epgSources);await loadIPTVEPG(true);await manageIPTVEPG();
+  }],
+  ['↻ دریافت دوبارهٔ همهٔ راهنماها',()=>loadIPTVEPG(true)],
+  ...IPTV.epgSources.map(source=>['🗑 حذف '+(source.name||source.url),async()=>{IPTV.epgSources=IPTV.epgSources.filter(x=>x.url!==source.url);await kvSet('iptvEpgSources',IPTV.epgSources);IPTV.epgProgrammes=[];IPTV.epgChannels=[];IPTV.epgLoadedAt=0;await loadIPTVEPG(true);await manageIPTVEPG()}])
+ ];
+ sheet('مدیریت راهنمای برنامه‌ها (EPG)',actions,'منابع Xtream دارای نشانی XMLTV به‌صورت خودکار شناسایی می‌شوند. همچنین می‌توان نشانی مستقل XMLTV را اضافه کرد. فایل‌های GZIP در این نسخه پشتیبانی نمی‌شوند.');
+}
+async function loadIPTVEPG(force=false){
+ if(IPTV.epgLoading)return;
+ try{IPTV.epgSources=await kvGet('iptvEpgSources')||[]}catch{IPTV.epgSources=[]}
+ const auto=(IPTV.extraUrls||[]).filter(x=>x&&x.epgUrl).map(x=>({url:x.epgUrl,name:x.name||'Xtream EPG'}));
+ const sources=[...new Map([...auto,...IPTV.epgSources].filter(x=>x.url).map(x=>[x.url,x])).values()];
+ if(!sources.length){IPTV.epgError='منبع EPG تنظیم نشده است.';iptvRefresh();return}
+ if(!force&&IPTV.epgProgrammes.length&&Date.now()-IPTV.epgLoadedAt<6*60*60*1000)return;
+ IPTV.epgLoading=true;IPTV.epgError='';iptvRefresh();
+ try{
+  const collected=[],channels=[];
+  for(const source of sources){
+   try{
+    let body;
+    if(window.NaghmeVideoPlayer&&window.NaghmeVideoPlayer.isNative&&typeof window.NaghmeVideoPlayer.fetchText==='function')body=(await window.NaghmeVideoPlayer.fetchText(source.url)).text;
+    else{const response=await fetch(source.url,{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);body=await response.text()}
+    const parsed=window.NaghmeIPTVEngine.parseXmltv(body,{maxProgrammes:30000});
+    channels.push(...parsed.channels);collected.push(...parsed.programmes);
+   }catch(error){console.warn('EPG source failed',source.url,error);IPTV.epgError=(IPTV.epgError?IPTV.epgError+'؛ ':'')+(source.name||source.url)+': '+(error.message||'خطا')}
+  }
+  const names=new Map(channels.map(c=>[c.id,c.name]));
+  IPTV.epgChannels=channels;IPTV.epgProgrammes=collected.map(p=>({...p,channelName:names.get(p.channel)||''}));
+  IPTV.epgLoadedAt=Date.now();
+  if(!collected.length&&!IPTV.epgError)IPTV.epgError='در فایل EPG برنامهٔ معتبری پیدا نشد.';
+  if(collected.length)await kvSet('iptvEpgCache',{savedAt:IPTV.epgLoadedAt,channels,programmes:IPTV.epgProgrammes});
+ }catch(error){IPTV.epgError=error.message||'دریافت EPG ناموفق بود.'}
+ finally{IPTV.epgLoading=false;iptvRefresh()}
+}
 async function addXtreamIPTVSource(){
  if(!window.NaghmeIPTVEngine){toast('موتور IPTV بارگذاری نشده است.');return}
  const server=prompt('آدرس سرور Xtream را وارد کن؛ نمونه: https://example.com:8080','https://');
@@ -733,6 +776,7 @@ async function addXtreamIPTVSource(){
  await loadIPTV(true);
  const count=IPTV.channels.filter(c=>c.sourceUrl===entry.url).length;
  if(count)toast('منبع Xtream اضافه شد؛ '+fa(count)+' شبکه دریافت شد.');
+ if(entry.epgUrl)loadIPTVEPG(true).catch(error=>console.warn('Xtream EPG',error));
  else{IPTV.error='منبع Xtream اضافه شد اما فهرست شبکه‌ها دریافت نشد؛ اطلاعات ورود، قالب خروجی یا دسترسی سرور را بررسی کن.';iptvRefresh();toast('فهرست Xtream دریافت نشد؛ منبع ذخیره شده است.')}
 }
 async function editIPTVSourceHeaders(url){
@@ -782,6 +826,7 @@ async function manageIPTVPlaylist(){
   ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
   ['🔐 افزودن منبع Xtream Codes',()=>addXtreamIPTVSource()],
+  ['📅 مدیریت راهنمای برنامه‌ها (EPG)',()=>manageIPTVEPG()],
   ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
@@ -1140,12 +1185,28 @@ function setIPTVCat(v){
 function setIPTVQuery(val){
  IPTV.query=val;const inp=$('#iptvSearch');if(inp&&inp.value!==val)inp.value=val;
  clearTimeout(iptvQT);iptvQT=setTimeout(()=>renderIPTVList(false),90)}
+function iptvEpgForChannel(channel){
+ if(!channel||!IPTV.epgProgrammes.length)return {current:null,next:null};
+ const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\\s._-]+/g,' ').trim();
+ const ids=new Set([channel.id,channel.tvgId,channel.tvg_id].map(x=>String(x||'').trim()).filter(Boolean));
+ const names=new Set([channel.name,channel.tvgName,channel.tvg_name].map(norm).filter(Boolean));
+ const matches=IPTV.epgProgrammes.filter(p=>ids.has(p.channel)||(!ids.size&&names.has(norm(p.channelName))));
+ const now=Date.now();return {current:matches.find(p=>p.start<=now&&p.stop>now)||null,next:matches.filter(p=>p.start>now).sort((a,b)=>a.start-b.start)[0]||null};
+}
+function iptvEpgClock(ms){try{return new Date(ms).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}catch{return ''}}
 function updateIPTVNow(){
  const a=IPTV.current,v=$('#iptvVideo');
  v.hidden=!a;$('#tvph').hidden=!!a;
  $('#tvName').textContent=a?a.name:'شبکه‌ای انتخاب نشده';
- $('#tvGroup').textContent=a?iptvGroupDisplay(a.group||'سایر')+(a.country?' • '+a.country:''):'';
- $('#tvRetry').disabled=!a;$('#tvFs').disabled=!a;const overlay=$('#tvFsOverlay');if(overlay)overlay.disabled=!a}
+ $('#tvGroup').textContent=a?iptvGroupDisplay(a.group||'سایر')+(a.country?' • '+a.country):'';
+ $('#tvRetry').disabled=!a;$('#tvFs').disabled=!a;const overlay=$('#tvFsOverlay');if(overlay)overlay.disabled=!a;
+ const panel=$('#iptvEpgPanel');if(panel){
+  const epg=iptvEpgForChannel(a),cur=epg.current,nxt=epg.next;
+  panel.innerHTML=!IPTV.epgProgrammes.length?'<span class="iptv-epg-muted">'+esc(IPTV.epgLoading?'در حال دریافت راهنمای برنامه‌ها…':IPTV.epgError||'برای نمایش جدول پخش، منبع EPG را از تنظیمات اضافه کنید.')+'</span>':
+   (cur?'<div class="iptv-epg-current"><small>اکنون · '+iptvEpgClock(cur.start)+' تا '+iptvEpgClock(cur.stop)+'</small><b>'+esc(cur.title||'بدون عنوان')+'</b>'+(cur.description?'<span>'+esc(cur.description)+'</span>':'')+'</div>':'<span class="iptv-epg-muted">در حال حاضر برنامه‌ای برای این شبکه ثبت نشده است.</span>')+
+   (nxt?'<div class="iptv-epg-next"><small>بعدی · '+iptvEpgClock(nxt.start)+'</small><b>'+esc(nxt.title||'بدون عنوان')+'</b></div>':'');
+ }
+}
 function renderIPTV(){   // سبک و بدون بازنویسی ویدئو؛ فهرست فقط وقتی داده/فیلتر عوض شده بازسازی می‌شود
  syncIPTVIranButton();
  const m=$('#tvMsg'),txt=IPTV.loading?'در حال دریافت فهرست شبکه‌ها…':(IPTV.error||'');

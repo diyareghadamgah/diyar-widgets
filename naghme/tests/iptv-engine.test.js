@@ -30,3 +30,13 @@ assert.throws(()=>engine.buildXtreamEndpoints('file:///etc/passwd','u','p'));
 const profile=engine.normalizeProfile({name:'Test',server:'https://tv.example',username:'u',password:'p',output:'ts',headers:{'X-Test':'ok',Host:'bad'}});
 assert.strictEqual(profile.output,'ts');assert.deepStrictEqual(profile.headers,{'X-Test':'ok'});
 console.log('PASS IPTV engine: header safety, web restrictions, Xtream endpoints and profile normalization');
+
+const xmltv=engine.parseXmltv('<?xml version="1.0"?><tv><channel id="IR.one"><display-name>شبکه یک</display-name></channel><programme start="20261205183000 +0330" stop="20261205190000 +0330" channel="IR.one"><title>خبر &amp; گزارش</title><desc>توضیح برنامه</desc></programme></tv>');
+assert.strictEqual(xmltv.channels[0].id,'IR.one');
+assert.strictEqual(xmltv.channels[0].name,'شبکه یک');
+assert.strictEqual(xmltv.programmes[0].title,'خبر & گزارش');
+assert.strictEqual(xmltv.programmes[0].description,'توضیح برنامه');
+assert.strictEqual(xmltv.programmes[0].start,Date.UTC(2026,11,5,15,0,0));
+assert.strictEqual(engine.parseXmltvDate('20261205183000 +0330'),Date.UTC(2026,11,5,15,0,0));
+assert.throws(()=>engine.parseXmltv('not xmltv'));
+console.log('PASS IPTV EPG: XMLTV parsing, entity decoding and explicit timezone offsets');
