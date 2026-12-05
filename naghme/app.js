@@ -1190,10 +1190,11 @@ function setIPTVQuery(val){
  clearTimeout(iptvQT);iptvQT=setTimeout(()=>renderIPTVList(false),90)}
 function iptvEpgForChannel(channel){
  if(!channel||!IPTV.epgProgrammes.length)return {current:null,next:null};
- const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\\s._-]+/g,' ').trim();
+ const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s._-]+/g,' ').trim();
  const ids=new Set([channel.id,channel.tvgId,channel.tvg_id].map(x=>String(x||'').trim()).filter(Boolean));
  const names=new Set([channel.name,channel.tvgName,channel.tvg_name].map(norm).filter(Boolean));
- const matches=IPTV.epgProgrammes.filter(p=>ids.has(p.channel)||names.has(norm(p.channelName)));
+ let matches=IPTV.epgProgrammes.filter(p=>ids.has(p.channel));
+ if(!matches.length)matches=IPTV.epgProgrammes.filter(p=>names.has(norm(p.channelName)));
  const now=Date.now();return {current:matches.find(p=>p.start<=now&&p.stop>now)||null,next:matches.filter(p=>p.start>now).sort((a,b)=>a.start-b.start)[0]||null};
 }
 function iptvEpgClock(ms){try{return new Date(ms).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}catch{return ''}}
