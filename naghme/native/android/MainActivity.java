@@ -24,13 +24,18 @@ public class MainActivity extends BridgeActivity {
                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 case KeyEvent.KEYCODE_MEDIA_NEXT:
                 case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
-                    if (webView != null) {
-                        String js = "javascript:(function(){" +
-                            "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
-                            "document.activeElement.dispatchEvent(e);" +
-                            "document.dispatchEvent(e);" +
-                            "})()";
-                        webView.evaluateJavascript(js, null);
+                    try {
+                        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                        if (webView != null) {
+                            String js = "(function(){" +
+                                "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
+                                "document.activeElement.dispatchEvent(e);" +
+                                "document.dispatchEvent(e);" +
+                                "})()";
+                            webView.evaluateJavascript(js, null);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("NaghmeMain", "dispatchKeyEvent to WebView failed", e);
                     }
                     return true;
             }
