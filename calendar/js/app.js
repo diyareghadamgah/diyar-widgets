@@ -466,35 +466,74 @@ function fileInput(inputId,which,previewId){
     const f = e.target.files && e.target.files[0];
     if (!f) { e.target.value = ''; return; }
     const fail = m => { e.target.value = ''; (window.__say ? window.__say(m,'err',8000) : alert(m)); };
-    const mimeOk = !f.type || /^image\//i.test(f.type);
-    const extOk = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif|svg)$/i.test(f.name || '');
-    if (!mimeOk && !extOk) { fail('فقط فایل تصویر (PNG، JPG، WebP، GIF، HEIC) پذیرفته می‌شود.'); return; }
+    // پسوند و MIME محدود نمی‌شوند؛ رمزگشایی به مرورگر سپرده می‌شود.
     if (f.size > 20 * 1024 * 1024) { fail('حجم تصویر بیش از ۲۰ مگابایت است.'); return; }
     if (blobUrls[which]) { try { URL.revokeObjectURL(blobUrls[which]); } catch(_) {} blobUrls[which] = null; }
-    const url = URL.createObjectURL(f);
-    blobUrls[which] = url;
+    let activeUrl = URL.createObjectURL(f);
+    blobUrls[which] = activeUrl;
     const im = new Image();
-    im.onload = () => {
-      try {
-        if (which === 'photo' && (im.naturalWidth < 400 || im.naturalHeight < 400) && window.__say) {
-          window.__say('هشدار: وضوح تصویر پایین است (' + fa(im.naturalWidth) + '×' + fa(im.naturalHeight) + ').','warn',9000);
+    let settled = false;
+    const showImage = (url) => {
+      activeUrl = url;
+      blobUrls[which] = url;
+      im.onload = () => {
+        if (settled) return;
+        settled = true;
+        try {
+          if (!im.naturalWidth || !im.naturalHeight) throw new Error('Invalid image dimensions');
+          if (which === 'photo' && (im.naturalWidth < 400 || im.naturalHeight < 400) && window.__say) {
+            window.__say('هشدار: وضوح تصویر پایین است (' + fa(im.naturalWidth) + '×' + fa(im.naturalHeight) + ').','warn',9000);
+          }
+          if (which === 'logo') logo = im;
+          else { photo = im; photoZoom = 1; photoX = 0; photoY = 0; updatePhotoUI(); }
+          const box = document.getElementById(previewId);
+          if (box) { box.hidden = false; const img = box.querySelector('img'); if (img) img.src = url; }
+          render();
+          requestAnimationFrame(() => { try { render(); } catch(err) { console.error(err); } });
+          e.target.value = '';
+        } catch (err) {
+          console.error(err);
+          try { URL.revokeObjectURL(url); } catch(_) {}
+          blobUrls[which] = null;
+          fail('تصویر انتخاب شد، اما پردازش آن ناموفق بود. لطفاً یک فایل تصویری معتبر انتخاب کنید.');
         }
-        if (which === 'logo') logo = im;
-        else { photo = im; photoZoom = 1; photoX = 0; photoY = 0; updatePhotoUI(); }
-        const box = document.getElementById(previewId);
-        if (box) { box.hidden = false; const img = box.querySelector('img'); if (img) img.src = url; }
-        try { render(); } catch(_) {}
-        setTimeout(() => { try { render(); } catch(_) {} }, 120);
-        e.target.value = '';
-      } catch (err) { console.error(err); fail('بارگذاری تصویر انجام نشد.'); }
+      };
+      im.onerror = async () => {
+        if (settled) return;
+        // HEIC/HEIF در بسیاری از مرورگرهای اندروید به‌صورت بومی رمزگشایی نمی‌شود.
+        const isHeic = /\.(heic|heif)$/i.test(f.name || '') || /heic|heif/i.test(f.type || '');
+        if (isHeic) {
+          try {
+            if (!window.heic2any) {
+              await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('HEIC converter unavailable'));
+                document.head.appendChild(script);
+              });
+            }
+            const converted = await window.heic2any({ blob: f, toType: 'image/jpeg', quality: 0.92 });
+            const jpgBlob = Array.isArray(converted) ? converted[0] : converted;
+            const jpgUrl = URL.createObjectURL(jpgBlob);
+            try { URL.revokeObjectURL(activeUrl); } catch(_) {}
+            settled = false;
+            showImage(jpgUrl);
+            im.src = jpgUrl;
+            return;
+          } catch (err) { console.warn('HEIC conversion failed:', err); }
+        }
+        if (settled) return;
+        settled = true;
+        try { URL.revokeObjectURL(activeUrl); } catch(_) {}
+        blobUrls[which] = null;
+        fail(isHeic
+          ? 'تبدیل HEIC/HEIF انجام نشد. اینترنت را بررسی کنید یا تصویر را به JPG تبدیل کنید.'
+          : 'مرورگر قادر به بازکردن این فرمت نیست یا فایل خراب است. فرمت‌های JPG، PNG و WebP در همه مرورگرهای جدید پشتیبانی می‌شوند.');
+      };
+      im.src = url;
     };
-    im.onerror = () => {
-      try { URL.revokeObjectURL(url); } catch(_) {}
-      blobUrls[which] = null;
-      e.target.value = '';
-      fail('بارگذاری تصویر انجام نشد؛ فایل خراب یا پشتیبانی‌نشده است.');
-    };
-    im.src = url;
+    showImage(activeUrl);
   };
 }
 fileInput('logo','logo','logoPreview');
