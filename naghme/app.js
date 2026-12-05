@@ -706,6 +706,43 @@ async function testIPTVSourceHealth(){
  }
  sheet('گزارش سلامت منابع IPTV',actions,'پایان آزمایش '+fa(results.length)+' منبع\n🟢 فعال: '+fa(active)+'  •  🟡 خالی: '+fa(empty)+'  •  🔴 ناموفق: '+fa(failed)+'\n\nاین تست فقط دریافت فایل فهرست و استخراج کانال‌ها را بررسی می‌کند؛ پخش زندهٔ تک‌تک کانال‌ها را تضمین نمی‌کند.');
 }
+async function addXtreamIPTVSource(){
+ if(!window.NaghmeIPTVEngine){toast('موتور IPTV بارگذاری نشده است.');return}
+ const server=prompt('آدرس سرور Xtream را وارد کن؛ نمونه: https://example.com:8080','https://');
+ if(server===null)return;
+ const username=prompt('نام کاربری Xtream را وارد کن:','');
+ if(username===null)return;
+ const password=prompt('رمز عبور Xtream را وارد کن:','');
+ if(password===null)return;
+ const output=confirm('اگر سرور خروجی MPEG-TS می‌خواهد «تأیید» را بزن؛ در غیر این صورت «لغو» برای HLS/M3U8.')?'ts':'m3u8';
+ let endpoints;
+ try{endpoints=window.NaghmeIPTVEngine.buildXtreamEndpoints(server,username,password,output)}
+ catch(error){toast(error.message||'اطلاعات سرور Xtream معتبر نیست.');return}
+ try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
+ const entry={url:endpoints.playlistUrl,name:'Xtream '+new URL(server).host,type:'xtream',epgUrl:endpoints.epgUrl,server:String(server).trim(),output};
+ if(IPTV.extraUrls.some(x=>x.url===entry.url)){toast('این منبع Xtream قبلاً اضافه شده است.');return}
+ IPTV.extraUrls=[...IPTV.extraUrls,entry];
+ await kvSet('iptvExtraUrls',IPTV.extraUrls);
+ IPTV.loadedAt=0;
+ toast('منبع Xtream اضافه شد؛ در حال دریافت فهرست…');
+ await loadIPTV(true);
+ const count=IPTV.channels.filter(c=>c.sourceUrl===entry.url).length;
+ if(count)toast('منبع Xtream اضافه شد؛ '+fa(count)+' شبکه دریافت شد.');
+ else{IPTV.error='منبع Xtream اضافه شد اما فهرست شبکه‌ها دریافت نشد؛ اطلاعات ورود، قالب خروجی یا دسترسی سرور را بررسی کن.';iptvRefresh();toast('فهرست Xtream دریافت نشد؛ منبع ذخیره شده است.')}
+}
+async function removeXtreamIPTVSource(url){
+ if(!confirm('این منبع Xtream و شبکه‌های دریافت‌شده از آن حذف شوند؟ سایر فهرست‌ها حفظ می‌شوند.'))return;
+ if(IPTV.current&&IPTV.current.sourceUrl===url){
+  if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}
+  iptvRelease();IPTV.current=null;IPTV.active='';
+ }
+ try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
+ IPTV.extraUrls=IPTV.extraUrls.filter(x=>x.url!==url);
+ await kvSet('iptvExtraUrls',IPTV.extraUrls);
+ IPTV.channels=IPTV.channels.filter(c=>c.sourceUrl!==url);
+ IPTV.loadedAt=0;IPTV.sig='';IPTV.chipSig='';renderIPTV();
+ toast('منبع Xtream حذف شد.');await manageIPTVPlaylist();
+}
 async function manageIPTVPlaylist(){
  await restoreImportedIPTV();
  try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
@@ -720,6 +757,7 @@ async function manageIPTVPlaylist(){
   ['🧪 آزمایش موقت لینک یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')],
   ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
+  ['🔐 افزودن منبع Xtream Codes',()=>addXtreamIPTVSource()],
   ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
@@ -727,6 +765,8 @@ async function manageIPTVPlaylist(){
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['🗂 شبکه‌های دستی ('+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+')',()=>manageDirectIPTVChannels()]
  ];
+ const xtreamSources=(IPTV.extraUrls||[]).filter(x=>x&&x.type==='xtream');
+ xtreamSources.forEach(source=>actions.push(['🗑 حذف منبع '+(source.name||'Xtream'),()=>removeXtreamIPTVSource(source.url)]));
  if(files.length){
   actions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
   actions.push(['🗑 حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
