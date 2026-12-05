@@ -144,3 +144,10 @@ vite.config.ts.timestamp-*
 *.bak
 *.bak[0-9]
 *.bak[0-9][0-9]
+
+# پوشه‌های بکاپ محلی (نباید commit بشن)
+diyar-widgets/
+diyar-widgets-backup-*/
+naghme-backup-*/
+naghme-apk-backups/
+diyar-music-bot/
