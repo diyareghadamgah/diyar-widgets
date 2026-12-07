@@ -36,6 +36,7 @@ const PERMS=[
  ['android.permission.READ_MEDIA_AUDIO','<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />']];
 for(const [n,line] of PERMS){if(!m.includes(n)){if(!m.includes('</manifest>')){warn.push('مانیفست قابل‌ویرایش نبود: '+n);continue}m=m.replace('</manifest>','    '+line+'\n</manifest>')}}
 if(!/android:largeHeap=/.test(m)){if(/<application\b/.test(m))m=m.replace(/<application\b/,'<application\n        android:largeHeap="true"');else warn.push('تگ application پیدا نشد (largeHeap اعمال نشد)')} if(!/android:usesCleartextTraffic=/.test(m)){if(/<application\b/.test(m))m=m.replace(/<application\b/,'<application\n        android:usesCleartextTraffic="true"');else warn.push('تگ application پیدا نشد (usesCleartextTraffic اعمال نشد)')}
+if(!m.includes('android.hardware.touchscreen')){m=m.replace('</manifest>', '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n</manifest>');}
 wr(mp,m);console.log('✓ مجوزهای مانیفست (INTERNET، READ_EXTERNAL_STORAGE≤۳۲، READ_MEDIA_AUDIO) + largeHeap');
 /* ۳) Gradle */
 const vp=path.join(android,'variables.gradle');
@@ -83,6 +84,9 @@ console.log('انجام شد. بعدی: npx cap sync android  سپس  cd android
       }
       if (!ag.includes('kotlin-stdlib')) {
         ag = ag.replace(/(dependencies\s*\{)/, '\$1\n    implementation \"org.jetbrains.kotlin:kotlin-stdlib:1.9.20\"');
+      }
+      if (!ag.includes('abiFilters')) {
+        ag = ag.replace(/defaultConfig\s*\{/, 'defaultConfig {\n        ndk {\n            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"\n        }');
       }
       if (!ag.includes('media3-exoplayer')) {
         ag = ag.replace(/(dependencies\s*\{)/, '\$1\n    implementation "androidx.media3:media3-exoplayer:1.2.1"\n    implementation "androidx.media3:media3-exoplayer-hls:1.2.1"\n    implementation "androidx.media3:media3-exoplayer-dash:1.2.1"\n    implementation "androidx.media3:media3-ui:1.2.1"');
