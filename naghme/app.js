@@ -1696,40 +1696,87 @@ document.addEventListener('keydown', function(event) {
 }, true);
 // --- END NAGHME_REMOTE_DEBUG ---
 
+
 // ==========================================
-// NAGHME SMART FOCUS MANAGER (v2.3.72)
+// NAGHME SPATIAL NAVIGATION (v2.3.73)
 // ==========================================
 document.addEventListener('keydown', function(e) {
-    var keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    if (keys.indexOf(e.key) === -1) return;
+    // کلیدهای جهت‌دار (بر اساس keyCode برای سازگاری با اندروید)
+    var keyCode = e.keyCode || e.which;
+    var isUp = (keyCode === 38 || e.key === 'ArrowUp');
+    var isDown = (keyCode === 40 || e.key === 'ArrowDown');
+    var isLeft = (keyCode === 37 || e.key === 'ArrowLeft');
+    var isRight = (keyCode === 39 || e.key === 'ArrowRight');
+
+    if (!isUp && !isDown && !isLeft && !isRight) return;
     
     e.preventDefault(); 
 
+    // پیدا کردن همه عناصر قابل فوکوس در صفحه
     var focusableElements = Array.from(document.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item'
     )).filter(function(el) {
         return el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled && el.style.display !== 'none' && el.style.visibility !== 'hidden';
     });
 
     if (focusableElements.length === 0) return;
-    var activeElement = document.activeElement;
-    var currentIndex = focusableElements.indexOf(activeElement);
 
-    if (currentIndex === -1) {
+    var activeElement = document.activeElement;
+    
+    // اگر هیچ چیز فوکوس نبود، اولین عنصر را انتخاب کن
+    if (!activeElement || activeElement === document.body || focusableElements.indexOf(activeElement) === -1) {
         focusableElements[0].focus();
         return;
     }
 
-    var nextIndex = currentIndex;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-        nextIndex = (currentIndex + 1) % focusableElements.length;
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        nextIndex = (currentIndex - 1 + focusableElements.length) % focusableElements.length;
-    }
+    var currentRect = activeElement.getBoundingClientRect();
+    var bestMatch = null;
+    var minDistance = Infinity;
 
-    if (nextIndex !== currentIndex) {
-        focusableElements[nextIndex].focus();
-        focusableElements[nextIndex].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    focusableElements.forEach(function(el) {
+        if (el === activeElement) return;
+        
+        var rect = el.getBoundingClientRect();
+        var dx = 0, dy = 0;
+        var isInDirection = false;
+
+        // محاسبه فاصله بین مرکز عناصر
+        var currentCenterX = currentRect.left + currentRect.width / 2;
+        var currentCenterY = currentRect.top + currentRect.height / 2;
+        var targetCenterX = rect.left + rect.width / 2;
+        var targetCenterY = rect.top + rect.height / 2;
+
+        if (isUp && targetCenterY < currentCenterY - 5) {
+            isInDirection = true;
+            dy = Math.abs(currentCenterY - targetCenterY);
+            dx = Math.abs(currentCenterX - targetCenterX);
+        } else if (isDown && targetCenterY > currentCenterY + 5) {
+            isInDirection = true;
+            dy = Math.abs(currentCenterY - targetCenterY);
+            dx = Math.abs(currentCenterX - targetCenterX);
+        } else if (isLeft && targetCenterX < currentCenterX - 5) {
+            isInDirection = true;
+            dx = Math.abs(currentCenterX - targetCenterX);
+            dy = Math.abs(currentCenterY - targetCenterY);
+        } else if (isRight && targetCenterX > currentCenterX + 5) {
+            isInDirection = true;
+            dx = Math.abs(currentCenterX - targetCenterX);
+            dy = Math.abs(currentCenterY - targetCenterY);
+        }
+
+        if (isInDirection) {
+            // محاسبه فاصله با وزن‌دهی (اولویت به جهت اصلی)
+            var distance = (isUp || isDown) ? (dy * 2 + dx) : (dx * 2 + dy);
+            if (distance < minDistance) {
+                minDistance = distance;
+                bestMatch = el;
+            }
+        }
+    });
+
+    if (bestMatch) {
+        bestMatch.focus();
+        bestMatch.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
 });
 // ==========================================
