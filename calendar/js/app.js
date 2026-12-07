@@ -50,7 +50,7 @@ templateCards.forEach(c=>c.classList.toggle('active',c.dataset.template===DEFAUL
 phEl.style.direction='ltr';phEl.style.textAlign='left';
 chUrlEl.style.direction='ltr';chUrlEl.style.textAlign='left';
 
-let logo=null,photo=null;
+let logo=null,defaultLogo=null,photo=null;
 let photoZoom=1,photoX=0,photoY=0;
 const DHIKR_DEFAULT=DHIKR.map(v=>[...v]);
 const dhikrSettings=Array.from({length:7},()=>({arabicSize:31,translationSize:24,titleSize:29}));
@@ -458,47 +458,190 @@ noteEl.oninput=()=>{
 });
 
 const blobUrls={logo:null,photo:null};
+
+// لوگوی انتخابی هر کاربر فقط در مرورگر خودش و در IndexedDB ذخیره می‌شود.
+const LOGO_DB='diyar-calendar-user-assets', LOGO_STORE='assets', LOGO_KEY='custom-logo';
+function openLogoDB(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return;}
+    const req=indexedDB.open(LOGO_DB,1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(LOGO_STORE))req.result.createObjectStore(LOGO_STORE);};
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+  });
+}
+async function storeCustomLogo(blob){
+  const db=await openLogoDB();
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(LOGO_STORE,'readwrite');tx.objectStore(LOGO_STORE).put(blob,LOGO_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+  finally{db.close();}
+}
+async function readCustomLogo(){
+  const db=await openLogoDB();
+  try{return await new Promise((resolve,reject)=>{const req=db.transaction(LOGO_STORE,'readonly').objectStore(LOGO_STORE).get(LOGO_KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}
+  finally{db.close();}
+}
+async function deleteCustomLogo(){
+  const db=await openLogoDB();
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(LOGO_STORE,'readwrite');tx.objectStore(LOGO_STORE).delete(LOGO_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+  finally{db.close();}
+}
+async function restoreCustomLogo(){
+  try{
+    const blob=await readCustomLogo(); if(!blob)return;
+    const url=URL.createObjectURL(blob), im=new Image();
+    im.onload=()=>{logo=im;blobUrls.logo=url;const box=document.getElementById('logoPreview');if(box){box.hidden=false;const img=box.querySelector('img');if(img)img.src=url;}const st=document.getElementById('logoStatus');if(st)st.textContent='لوگوی اختصاصی شما فعال است و فقط در همین مرورگر ذخیره شده است.';try{render();}catch(e){}};
+    im.onerror=()=>{URL.revokeObjectURL(url);console.warn('Saved custom logo could not be decoded');};
+    im.src=url;
+  }catch(err){console.warn('Could not restore custom logo:',err);}
+}
+
 (function restoreOffset(){let saved=null;try{saved=localStorage.getItem('calendar-lunar-offset');}catch(_){}if(saved!==null&&/^-?\d+$/.test(saved))offEl.value=Math.max(-2,Math.min(2,+saved));})();
 function fileInput(inputId,which,previewId){
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  inp.onchange = e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) { e.target.value = ''; return; }
-    const fail = m => { e.target.value = ''; (window.__say ? window.__say(m,'err',8000) : alert(m)); };
-    const mimeOk = !f.type || /^image\//i.test(f.type);
-    const extOk = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif|svg)$/i.test(f.name || '');
-    if (!mimeOk && !extOk) { fail('فقط فایل تصویر (PNG، JPG، WebP، GIF، HEIC) پذیرفته می‌شود.'); return; }
-    if (f.size > 20 * 1024 * 1024) { fail('حجم تصویر بیش از ۲۰ مگابایت است.'); return; }
-    if (blobUrls[which]) { try { URL.revokeObjectURL(blobUrls[which]); } catch(_) {} blobUrls[which] = null; }
-    const url = URL.createObjectURL(f);
-    blobUrls[which] = url;
-    const im = new Image();
-    im.onload = () => {
-      try {
-        if (which === 'photo' && (im.naturalWidth < 400 || im.naturalHeight < 400) && window.__say) {
-          window.__say('هشدار: وضوح تصویر پایین است (' + fa(im.naturalWidth) + '×' + fa(im.naturalHeight) + ').','warn',9000);
+  const inp=document.getElementById(inputId);
+  if(!inp)return;
+  inp.onchange=async e=>{
+    const f=e.target.files&&e.target.files[0];
+    if(!f){e.target.value='';return;}
+    const fail=m=>{e.target.value='';(window.__say?window.__say(m,'err',10000):alert(m));};
+    if(f.size>20*1024*1024){fail('حجم تصویر بیش از ۲۰ مگابایت است.');return;}
+    if(blobUrls[which]){try{URL.revokeObjectURL(blobUrls[which]);}catch(_){}blobUrls[which]=null;}
+
+    let chosenBlob=f;
+    let completed=false;
+    const finish=async(img,url)=>{
+      if(completed)return;
+      completed=true;
+      try{
+        if(!img.naturalWidth||!img.naturalHeight)throw new Error('Image has no dimensions');
+        if(which==='logo'){
+          logo=img;
+          const status=document.getElementById('logoStatus');
+          if(status)status.textContent='لوگو بارگذاری شد؛ در حال ذخیره برای همین مرورگر…';
+          try{
+            await storeCustomLogo(chosenBlob);
+            if(status)status.textContent='لوگوی اختصاصی ذخیره شد و در مراجعه بعدی نیز باقی می‌ماند.';
+          }catch(err){
+            console.warn('Custom logo persistence failed:',err);
+            if(status)status.textContent='لوگو فعال شد، اما ذخیره دائمی در این مرورگر ممکن نشد.';
+          }
+        }else{
+          photo=img;photoZoom=1;photoX=0;photoY=0;updatePhotoUI();
         }
-        if (which === 'logo') logo = im;
-        else { photo = im; photoZoom = 1; photoX = 0; photoY = 0; updatePhotoUI(); }
-        const box = document.getElementById(previewId);
-        if (box) { box.hidden = false; const img = box.querySelector('img'); if (img) img.src = url; }
-        try { render(); } catch(_) {}
-        setTimeout(() => { try { render(); } catch(_) {} }, 120);
-        e.target.value = '';
-      } catch (err) { console.error(err); fail('بارگذاری تصویر انجام نشد.'); }
+        const box=document.getElementById(previewId);
+        if(box){box.hidden=false;const preview=box.querySelector('img');if(preview)preview.src=url;}
+        blobUrls[which]=url;
+        render();
+        requestAnimationFrame(()=>{try{render();}catch(err){console.error(err);}});
+      }catch(err){
+        console.error('Image apply failed:',err);
+        fail('تصویر باز شد، اما در اعمال آن به تقویم خطا رخ داد.');
+      }finally{e.target.value='';}
     };
-    im.onerror = () => {
-      try { URL.revokeObjectURL(url); } catch(_) {}
-      blobUrls[which] = null;
-      e.target.value = '';
-      fail('بارگذاری تصویر انجام نشد؛ فایل خراب یا پشتیبانی‌نشده است.');
+
+    const loadUrl=(url,blob,onError)=>{
+      const candidate=new Image();
+      candidate.onload=()=>finish(candidate,url);
+      candidate.onerror=()=>{if(onError)onError();};
+      candidate.src=url;
     };
-    im.src = url;
+
+    // ابتدا Data URL: در برخی نسخه‌های Android WebView، blob: URL از فایل‌گزین درست خوانده نمی‌شود.
+    let dataUrl=null;
+    try{
+      dataUrl=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error||new Error('FileReader failed'));
+        reader.readAsDataURL(f);
+      });
+      loadUrl(dataUrl,f,async()=>{
+        if(completed)return;
+        await convertFallback();
+      });
+    }catch(err){
+      console.warn('FileReader image load failed:',err);
+      await convertFallback();
+    }
+
+    async function convertFallback(){
+      if(completed)return;
+      const name=(f.name||'').toLowerCase();
+      const type=(f.type||'').toLowerCase();
+      const isHeic=/\.(heic|heif)$/.test(name)||/heic|heif/.test(type);
+      const isTiff=/\.(tif|tiff)$/.test(name)||/tiff?/.test(type);
+      try{
+        let converted=null;
+        if(isHeic){
+          if(!window.heic2any){
+            await new Promise((resolve,reject)=>{
+              const script=document.createElement('script');
+              script.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+              script.onload=resolve;script.onerror=()=>reject(new Error('HEIC decoder unavailable'));
+              document.head.appendChild(script);
+            });
+          }
+          const result=await window.heic2any({blob:f,toType:'image/png',quality:0.95});
+          converted=Array.isArray(result)?result[0]:result;
+        }else if(isTiff){
+          if(!window.UTIF){
+            await new Promise((resolve,reject)=>{
+              const script=document.createElement('script');
+              script.src='https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
+              script.onload=resolve;script.onerror=()=>reject(new Error('TIFF decoder unavailable'));
+              document.head.appendChild(script);
+            });
+          }
+          const bytes=new Uint8Array(await f.arrayBuffer());
+          const pages=window.UTIF.decode(bytes);
+          if(!pages||!pages.length)throw new Error('Invalid TIFF');
+          window.UTIF.decodeImage(bytes,pages[0]);
+          const rgba=window.UTIF.toRGBA8(pages[0]);
+          const canvas=document.createElement('canvas');
+          canvas.width=pages[0].width;canvas.height=pages[0].height;
+          const ctx=canvas.getContext('2d');
+          const pixels=ctx.createImageData(canvas.width,canvas.height);
+          pixels.data.set(rgba);ctx.putImageData(pixels,0,0);
+          converted=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        }else if(window.createImageBitmap){
+          const bitmap=await createImageBitmap(f);
+          const canvas=document.createElement('canvas');
+          canvas.width=bitmap.width;canvas.height=bitmap.height;
+          const ctx=canvas.getContext('2d');
+          if(!ctx)throw new Error('Canvas context unavailable');
+          ctx.drawImage(bitmap,0,0);
+          if(bitmap.close)bitmap.close();
+          converted=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        }
+        if(converted){
+          chosenBlob=converted;
+          const url=URL.createObjectURL(converted);
+          loadUrl(url,converted,()=>fail('فایل انتخاب شد اما مرورگر نتوانست تصویر تبدیل‌شده را باز کند.'));
+          return;
+        }
+      }catch(err){console.warn('Image conversion fallback failed:',err);}
+      if(!completed){
+        fail('بارگذاری تصویر ناموفق بود. نام: '+(f.name||'بدون نام')+'؛ نوع: '+(f.type||'نامشخص')+'؛ حجم: '+Math.round(f.size/1024)+' کیلوبایت. فایل ممکن است خراب، رمزگذاری‌شده یا از نوعی باشد که مرورگر قادر به رمزگشایی آن نیست.');
+      }
+    }
   };
 }
 fileInput('logo','logo','logoPreview');
 fileInput('photo','photo','photoPreview');
+
+const resetLogoBtn=document.getElementById('resetLogo');
+if(resetLogoBtn)resetLogoBtn.addEventListener('click',async()=>{
+  resetLogoBtn.disabled=true;
+  try{
+    await deleteCustomLogo();
+    if(blobUrls.logo){try{URL.revokeObjectURL(blobUrls.logo);}catch(_){}blobUrls.logo=null;}
+    logo=defaultLogo;
+    const box=document.getElementById('logoPreview');if(box)box.hidden=true;
+    const st=document.getElementById('logoStatus');if(st)st.textContent='لوگوی پیش‌فرض سایت فعال شد.';
+    try{render();}catch(e){}
+  }catch(err){
+    console.warn('Could not reset custom logo:',err);
+    const st=document.getElementById('logoStatus');if(st)st.textContent='بازگشت به لوگوی پیش‌فرض انجام نشد؛ دوباره تلاش کنید.';
+  }finally{resetLogoBtn.disabled=false;}
+});
 
 function save(blob,name){
   const a=document.createElement('a');
@@ -533,10 +676,12 @@ const blobOf=(type,q)=>new Promise(res=>cv.toBlob(res,type||'image/png',q));
 (function loadDefaultLogo() {
   const dl = new Image();
   dl.onload = () => {
+    defaultLogo = dl;
     if (!logo) {
       logo = dl;
       if (typeof render === 'function') { try { render(); } catch(e) {} }
     }
+    restoreCustomLogo();
   };
   dl.onerror = () => console.warn('Default logo failed to load: assets/logo.png');
   dl.src = 'assets/logo.png';
