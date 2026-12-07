@@ -7,7 +7,7 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-            @Override
+                @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
@@ -19,15 +19,11 @@ public class MainActivity extends BridgeActivity {
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_BACK:
-                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-                case KeyEvent.KEYCODE_MEDIA_PLAY:
-                case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                case KeyEvent.KEYCODE_MEDIA_NEXT:
-                case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                     if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().setFocusable(true);
+                        getBridge().getWebView().requestFocus();
                         String js = "javascript:(function(){" +
                             "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
-                            "document.activeElement.dispatchEvent(e);" +
                             "document.dispatchEvent(e);" +
                             "})()";
                         getBridge().getWebView().evaluateJavascript(js, null);
@@ -82,4 +78,15 @@ public class MainActivity extends BridgeActivity {
         }
 
     }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setFocusable(true);
+            getBridge().getWebView().setFocusableInTouchMode(true);
+            getBridge().getWebView().requestFocus();
+        }
+    }
+    
 }
