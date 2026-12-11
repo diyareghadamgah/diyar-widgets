@@ -1783,3 +1783,32 @@ document.addEventListener('keydown', function(e) {
     }
 });
 // ==========================================
+
+// ==========================================
+// NAGHME DEBUG OVERLAY (v2.3.75)
+// ==========================================
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        var dbg = document.createElement('div');
+        dbg.id = 'naghme-debug';
+        dbg.style.cssText = 'position:fixed; top:10px; right:10px; background:red; color:white; padding:10px; z-index:99999; font-family:monospace; font-size:16px; border-radius:5px;';
+        dbg.innerText = 'Debug Active';
+        document.body.appendChild(dbg);
+
+        var firstBtn = document.querySelector('button, .nav-tab, [tabindex="0"]');
+        if (firstBtn) {
+            firstBtn.focus();
+            dbg.innerText += ' | Focused!';
+        } else {
+            dbg.innerText += ' | No Focus!';
+        }
+    }, 1000);
+});
+
+document.addEventListener('keydown', function(e) {
+    var dbg = document.getElementById('naghme-debug');
+    if (dbg) {
+        dbg.innerText = 'KeyCode: ' + (e.keyCode || e.which);
+    }
+});
+// ==========================================

@@ -10,6 +10,9 @@ public class MainActivity extends BridgeActivity {
                 @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            android.widget.Toast.makeText(this, "Key: " + event.getKeyCode(), android.widget.Toast.LENGTH_SHORT).show();
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
             switch (keyCode) {
                 case KeyEvent.KEYCODE_DPAD_UP:
