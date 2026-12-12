@@ -1758,20 +1758,31 @@ document.addEventListener('keydown', handleLegacyKey);
 window.addEventListener('keydown', handleLegacyKey);
 // ==========================================
 
+
 // ==========================================
-// NAGHME SETTINGS MANAGER (v2.3.83)
+// NAGHME SETTINGS & PLAYLIST MANAGER (v2.3.85)
 // ==========================================
-function getPlaylists() {
-    let lists = localStorage.getItem('naghme_playlists');
-    if (!lists) {
-        // لیست پیش‌فرض
-        let defaultList = [{ id: 1, name: "پیش‌فرض (IPTV-org)", url: getActivePlaylistUrl() }];
-        localStorage.setItem('naghme_playlists', JSON.stringify(defaultList));
-        localStorage.setItem('naghme_active_playlist', defaultList[0].url);
-        return defaultList;
+function getActivePlaylistUrl() {
+    var active = localStorage.getItem('naghme_active_playlist');
+    if (active && active.trim() !== '') {
+        return active;
     }
-    return JSON.parse(lists);
+    return 'https://iptv-org.github.io/iptv/index.m3u'; // پیش‌فرض
 }
+
+// تغییر موقت (Monkey Patch) تابع fetch برای استفاده از لیست فعال
+const originalFetch = window.fetch;
+window.fetch = function(url, options) {
+    if (typeof url === 'string' && url.includes('iptv-org.github.io')) {
+        var newUrl = getActivePlaylistUrl();
+        // اگر لیست فعال با پیش‌فرض فرق داشت، آدرس را عوض کن
+        if (!url.includes(newUrl)) {
+            console.log("Fetch intercepted: Using active playlist -> " + newUrl);
+            url = newUrl;
+        }
+    }
+    return originalFetch.apply(this, arguments);
+};
 
 function openSettings() {
     document.getElementById('naghme-settings-modal').style.display = 'block';
@@ -1782,8 +1793,20 @@ function closeSettings() {
     document.getElementById('naghme-settings-modal').style.display = 'none';
 }
 
+function getPlaylists() {
+    let lists = localStorage.getItem('naghme_playlists');
+    if (!lists) {
+        let defaultList = [{ id: 1, name: "پیش‌فرض (IPTV-org)", url: "https://iptv-org.github.io/iptv/index.m3u" }];
+        localStorage.setItem('naghme_playlists', JSON.stringify(defaultList));
+        localStorage.setItem('naghme_active_playlist', defaultList[0].url);
+        return defaultList;
+    }
+    return JSON.parse(lists);
+}
+
 function renderPlaylists() {
     const container = document.getElementById('playlists-container');
+    if (!container) return;
     const lists = getPlaylists();
     const activeUrl = localStorage.getItem('naghme_active_playlist') || '';
 
@@ -1826,11 +1849,10 @@ function addPlaylist() {
     nameInput.value = '';
     urlInput.value = '';
     renderPlaylists();
-    alert("لیست با موفقیت اضافه شد.");
 }
 
 function deletePlaylist(id) {
-    if (!confirm("آیا از حذف این لیست مطمئن هستید؟")) return;
+    if (!confirm("حذف شود؟")) return;
     let lists = getPlaylists();
     lists = lists.filter(l => l.id !== id);
     localStorage.setItem('naghme_playlists', JSON.stringify(lists));
@@ -1843,55 +1865,34 @@ function setActivePlaylist(id) {
     if (target) {
         localStorage.setItem('naghme_active_playlist', target.url);
         renderPlaylists();
-        alert("لیست '" + target.name + "' فعال شد. لطفاً برنامه را یک بار ببندید و باز کنید تا کانال‌ها لود شوند.");
+        alert("لیست فعال شد. برنامه را ببندید و دوباره باز کنید.");
     }
 }
 
-// اضافه کردن دکمه تنظیمات به بالای صفحه (اگر دکمه‌ای وجود نداشت)
+// اضافه کردن دکمه تنظیمات به نوار بالا (سمت راست کنار بخش‌ها)
 window.addEventListener('load', function() {
     setTimeout(function() {
-        // تلاش برای پیدا کردن دکمه تنظیمات فعلی
-        let existingSettingsBtn = document.querySelector('button[onclick*="settings"], .settings-btn, #btn-settings');
-        if (existingSettingsBtn) {
-            existingSettingsBtn.onclick = openSettings;
-        } else {
-            // اگر پیدا نشد، یک دکمه شناور اضافه میکنیم
-            let fab = document.createElement('button');
-            fab.innerText = '⚙️';
-            fab.style.cssText = 'position: fixed; bottom: 20px; right: 20px; z-index: 9999; background: #4e9f3d; color: white; border: none; border-radius: 50%; width: 60px; height: 60px; font-size: 24px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5);';
-            fab.onclick = openSettings;
-            document.body.appendChild(fab);
-        }
-    }, 2000);
-});
-// ==========================================
+        // حذف دکمه شناور قبلی اگر وجود دارد
+        var oldFab = document.querySelector('button[style*="bottom: 20px"]');
+        if (oldFab) oldFab.remove();
 
-
-
-// ==========================================
-// NAGHME TOP NAV SETTINGS BUTTON (v2.3.84)
-// ==========================================
-window.addEventListener('load', function() {
-    setTimeout(function() {
-        // پیدا کردن منوی بالا (جایی که دکمه بخش‌ها هست)
-        var navMenu = document.querySelector('.nav-menu, header, .top-bar, #top-nav');
-        if (navMenu && !document.getElementById('top-settings-btn')) {
+        // پیدا کردن نوار بالا و دکمه بخش‌ها
+        var navHeader = document.querySelector('header') || document.querySelector('.top-bar');
+        var menuButton = Array.from(document.querySelectorAll('button, div')).find(el => el.innerText.includes('بخش‌ها'));
+        
+        if (!document.getElementById('top-settings-btn')) {
             var btn = document.createElement('button');
             btn.id = 'top-settings-btn';
             btn.innerHTML = '⚙️ تنظیمات';
-            btn.style.cssText = 'background: #4e9f3d; color: white; border: none; padding: 8px 15px; border-radius: 20px; margin-right: 15px; font-size: 14px; cursor: pointer; font-family: inherit;';
+            btn.style.cssText = 'background: #4e9f3d; color: white; border: none; padding: 8px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; font-family: inherit; margin-left: 10px;';
             btn.onclick = openSettings;
-            // اضافه کردن به ابتدای منو
-            navMenu.insertBefore(btn, navMenu.firstChild);
+            
+            if (menuButton && menuButton.parentNode) {
+                menuButton.parentNode.insertBefore(btn, menuButton);
+            } else if (navHeader) {
+                navHeader.appendChild(btn);
+            }
         }
-    }, 1500);
+    }, 1000);
 });
-
-
-function getActivePlaylistUrl() {
-    var active = localStorage.getItem('naghme_active_playlist');
-    if (active && active.trim() !== '') {
-        return active;
-    }
-    return 'https://iptv-org.github.io/iptv/index.m3u'; // پیش‌فرض
-}
+// ==========================================
