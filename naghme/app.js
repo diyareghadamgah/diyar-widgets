@@ -1698,101 +1698,68 @@ document.addEventListener('keydown', function(event) {
 
 
 
-// // ==========================================
-// NAGHME SPATIAL NAVIGATION (v2.3.78 - Ultra Compatible)
+// // 
 // ==========================================
-document.addEventListener('keydown', function(e) {
-    var keyCode = e.keyCode || e.which;
-    var isUp = (keyCode === 38 || keyCode === 19 || e.key === 'ArrowUp');
-    var isDown = (keyCode === 40 || keyCode === 20 || e.key === 'ArrowDown');
-    var isLeft = (keyCode === 37 || keyCode === 21 || e.key === 'ArrowLeft');
-    var isRight = (keyCode === 39 || keyCode === 22 || e.key === 'ArrowRight');
-    var isEnter = (keyCode === 13 || keyCode === 23 || e.key === 'Enter');
-
-    if (isEnter) {
-        if (document.activeElement && document.activeElement.click) {
-            document.activeElement.click();
-        }
-        return;
-    }
-
-    if (!isUp && !isDown && !isLeft && !isRight) return;
-    e.preventDefault();
-
-    var elementsNodeList = document.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item');
-    var focusableElements = [];
-    for (var i = 0; i < elementsNodeList.length; i++) {
-        var el = elementsNodeList[i];
-        if (el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled && el.style.display !== 'none' && el.style.visibility !== 'hidden') {
-            focusableElements.push(el);
+// NAGHME DIRECT FOCUS CONTROLLER (v2.3.79)
+// ==========================================
+window.remoteNavigation = function(keyCode) {
+    var elements = document.querySelectorAll('button, .nav-tab, [tabindex="0"], .channel-item, .settings-item, a');
+    var focusable = [];
+    
+    // فیلتر کردن عناصری که قابل مشاهده و فوکوس هستند
+    for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        if (el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled) {
+            focusable.push(el);
         }
     }
+    
+    if (focusable.length === 0) return;
 
-    if (focusableElements.length === 0) return;
+    var active = document.activeElement;
+    var currentIndex = focusable.indexOf(active);
 
-    var activeElement = document.activeElement;
-    var currentIndex = -1;
-    for (var k = 0; k < focusableElements.length; k++) {
-        if (focusableElements[k] === activeElement) {
-            currentIndex = k;
-            break;
-        }
-    }
-
+    // اگر هیچ چیز فوکوس نبود، اولین عنصر را انتخاب کن
     if (currentIndex === -1) {
-        focusableElements[0].focus();
+        focusable[0].focus();
+        highlightElement(focusable[0]);
         return;
     }
 
-    var currentRect = activeElement.getBoundingClientRect();
-    var bestMatch = null;
-    var minDistance = Infinity;
+    var nextIndex = currentIndex;
 
-    for (var j = 0; j < focusableElements.length; j++) {
-        var targetEl = focusableElements[j];
-        if (targetEl === activeElement) continue;
-
-        var rect = targetEl.getBoundingClientRect();
-        var dx = 0, dy = 0;
-        var isInDirection = false;
-
-        var currentCenterX = currentRect.left + currentRect.width / 2;
-        var currentCenterY = currentRect.top + currentRect.height / 2;
-        var targetCenterX = rect.left + rect.width / 2;
-        var targetCenterY = rect.top + rect.height / 2;
-
-        if (isUp && targetCenterY < currentCenterY - 5) {
-            isInDirection = true;
-            dy = Math.abs(currentCenterY - targetCenterY);
-            dx = Math.abs(currentCenterX - targetCenterX);
-        } else if (isDown && targetCenterY > currentCenterY + 5) {
-            isInDirection = true;
-            dy = Math.abs(currentCenterY - targetCenterY);
-            dx = Math.abs(currentCenterX - targetCenterX);
-        } else if (isLeft && targetCenterX < currentCenterX - 5) {
-            isInDirection = true;
-            dx = Math.abs(currentCenterX - targetCenterX);
-            dy = Math.abs(currentCenterY - targetCenterY);
-        } else if (isRight && targetCenterX > currentCenterX + 5) {
-            isInDirection = true;
-            dx = Math.abs(currentCenterX - targetCenterX);
-            dy = Math.abs(currentCenterY - targetCenterY);
+    // ۱۹=بالا، ۲۰=پایین، ۲۱=چپ، ۲۲=راست، ۲۳=اوکی
+    if (keyCode === 20 || keyCode === 22) { // پایین / راست
+        nextIndex = (currentIndex + 1) % focusable.length;
+    } else if (keyCode === 19 || keyCode === 21) { // بالا / چپ
+        nextIndex = (currentIndex - 1 + focusable.length) % focusable.length;
+    } else if (keyCode === 23) { // دکمه OK
+        if (active && active.click) {
+            active.click();
         }
-
-        if (isInDirection) {
-            var distance = (isUp || isDown) ? (dy * 2 + dx) : (dx * 2 + dy);
-            if (distance < minDistance) {
-                minDistance = distance;
-                bestMatch = targetEl;
-            }
-        }
+        return;
     }
 
-    if (bestMatch) {
-        bestMatch.focus();
-        try {
-            bestMatch.scrollIntoView(false); // سازگار با اندروید ۷
-        } catch(err) {}
+    if (nextIndex !== currentIndex) {
+        focusable[nextIndex].focus();
+        highlightElement(focusable[nextIndex]);
+        // اسکرول ساده و سازگار با اندروید ۷
+        try { focusable[nextIndex].scrollIntoView(false); } catch(e) {}
     }
-});
+};
+
+function highlightElement(el) {
+    // پاک کردن هایلایت قبلی
+    var prev = document.querySelectorAll('.remote-highlight');
+    for (var i = 0; i < prev.length; i++) {
+        prev[i].style.outline = 'none';
+        prev[i].classList.remove('remote-highlight');
+    }
+    // اعمال هایلایت جدید (چون استایل :focus در اندروید ۷ گاهی کار نمیکند)
+    if (el) {
+        el.style.outline = '3px solid #FFD700'; // حاشیه زرد طلایی
+        el.style.outlineOffset = '2px';
+        el.classList.add('remote-highlight');
+    }
+}
 // ==========================================

@@ -65,20 +65,17 @@ public class MainActivity extends BridgeActivity {
     }
     
 
+    
+
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
-            if (keyCode >= 19 && keyCode <= 23) { // فقط کلیدهای جهت‌دار و OK
+            if (keyCode >= 19 && keyCode <= 23) { // D-Pad & OK
                 if (getBridge() != null && getBridge().getWebView() != null) {
-                    getBridge().getWebView().setFocusable(true);
-                    getBridge().getWebView().setFocusableInTouchMode(true);
-                    getBridge().getWebView().requestFocus();
-                    // تزریق مستقیم کلید به جاوااسکریپت
-                    String js = "javascript:(function(){" +
-                        "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
-                        "document.dispatchEvent(e);" +
-                        "})()";
+                    // فراخوانی مستقیم تابع جاوااسکریپت به جای شبیه‌سازی کیبورد
+                    String js = "javascript:if(window.remoteNavigation){window.remoteNavigation(" + keyCode + ");}";
                     getBridge().getWebView().evaluateJavascript(js, null);
                 }
                 return true;
