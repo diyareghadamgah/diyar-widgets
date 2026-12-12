@@ -1701,98 +1701,12 @@ document.addEventListener('keydown', function(event) {
 // // 
 // 
 // 
-// ==========================================
-// NAGHME LEGACY EVENT LISTENER (v2.3.82)
-// ==========================================
-function handleLegacyKey(e) {
-    var keyCode = e.keyCode || e.which;
-    var isUp = (keyCode === 38 || keyCode === 19);
-    var isDown = (keyCode === 40 || keyCode === 20);
-    var isLeft = (keyCode === 37 || keyCode === 21);
-    var isRight = (keyCode === 39 || keyCode === 22);
-    var isEnter = (keyCode === 13 || keyCode === 23);
-
-    if (isEnter) {
-        if (document.activeElement && document.activeElement.click) {
-            document.activeElement.click();
-        }
-        return;
-    }
-
-    if (!isUp && !isDown && !isLeft && !isRight) return;
-
-    var elementsNodeList = document.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item');
-    var focusableElements = [];
-    for (var i = 0; i < elementsNodeList.length; i++) {
-        var el = elementsNodeList[i];
-        if (el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled && el.style.display !== 'none') {
-            focusableElements.push(el);
-        }
-    }
-
-    if (focusableElements.length === 0) return;
-
-    var activeElement = document.activeElement;
-    var currentIndex = focusableElements.indexOf(activeElement);
-
-    if (currentIndex === -1) {
-        focusableElements[0].focus();
-        return;
-    }
-
-    var nextIndex = currentIndex;
-    if (isDown || isRight) {
-        nextIndex = (currentIndex + 1) % focusableElements.length;
-    } else if (isUp || isLeft) {
-        nextIndex = (currentIndex - 1 + focusableElements.length) % focusableElements.length;
-    }
-
-    if (nextIndex !== currentIndex) {
-        focusableElements[nextIndex].focus();
-        try { focusableElements[nextIndex].scrollIntoView(false); } catch(err) {}
-    }
-}
-
-// گوش دادن همزمان به document و window
-document.addEventListener('keydown', handleLegacyKey);
-window.addEventListener('keydown', handleLegacyKey);
-// ==========================================
-
 
 // ==========================================
-// NAGHME SETTINGS & PLAYLIST MANAGER (v2.3.85)
+// NAGHME COMPLETE PLAYLIST MANAGER (v3.0.0)
 // ==========================================
-function getActivePlaylistUrl() {
-    var active = localStorage.getItem('naghme_active_playlist');
-    if (active && active.trim() !== '') {
-        return active;
-    }
-    return 'https://iptv-org.github.io/iptv/index.m3u'; // پیش‌فرض
-}
 
-// تغییر موقت (Monkey Patch) تابع fetch برای استفاده از لیست فعال
-const originalFetch = window.fetch;
-window.fetch = function(url, options) {
-    if (typeof url === 'string' && url.includes('iptv-org.github.io')) {
-        var newUrl = getActivePlaylistUrl();
-        // اگر لیست فعال با پیش‌فرض فرق داشت، آدرس را عوض کن
-        if (!url.includes(newUrl)) {
-            console.log("Fetch intercepted: Using active playlist -> " + newUrl);
-            url = newUrl;
-        }
-    }
-    return originalFetch.apply(this, arguments);
-};
-
-function openSettings() {
-    document.getElementById('naghme-settings-modal').style.display = 'block';
-    renderPlaylists();
-}
-
-function closeSettings() {
-    document.getElementById('naghme-settings-modal').style.display = 'none';
-}
-
+// --- ابزارهای پایه ---
 function getPlaylists() {
     let lists = localStorage.getItem('naghme_playlists');
     if (!lists) {
@@ -1804,9 +1718,30 @@ function getPlaylists() {
     return JSON.parse(lists);
 }
 
+function getActivePlaylistUrl() {
+    var active = localStorage.getItem('naghme_active_playlist');
+    if (active && active.trim() !== '') return active;
+    return 'https://iptv-org.github.io/iptv/index.m3u';
+}
+
+// --- رهگیری دانلود (Monkey Patch) ---
+const originalFetch = window.fetch;
+window.fetch = function(url, options) {
+    if (typeof url === 'string' && (url.includes('iptv-org') || url.includes('m3u') || url.includes('iptv'))) {
+        var newUrl = getActivePlaylistUrl();
+        if (url !== newUrl && !url.includes(newUrl)) {
+            console.log("Fetch intercepted: Using active playlist -> " + newUrl);
+            url = newUrl;
+        }
+    }
+    return originalFetch.apply(this, arguments);
+};
+
+// --- مدیریت UI تنظیمات ---
 function renderPlaylists() {
     const container = document.getElementById('playlists-container');
     if (!container) return;
+    
     const lists = getPlaylists();
     const activeUrl = localStorage.getItem('naghme_active_playlist') || '';
 
@@ -1836,23 +1771,20 @@ function addPlaylist() {
     const name = nameInput.value.trim();
     const url = urlInput.value.trim();
 
-    if (!name || !url) {
-        alert("لطفاً نام و آدرس لیست را وارد کنید.");
-        return;
-    }
+    if (!name || !url) { alert("لطفاً نام و آدرس لیست را وارد کنید."); return; }
 
     let lists = getPlaylists();
     let newId = lists.length > 0 ? Math.max(...lists.map(l => l.id)) + 1 : 1;
     lists.push({ id: newId, name: name, url: url });
     
     localStorage.setItem('naghme_playlists', JSON.stringify(lists));
-    nameInput.value = '';
-    urlInput.value = '';
+    nameInput.value = ''; urlInput.value = '';
     renderPlaylists();
+    alert("لیست با موفقیت اضافه شد.");
 }
 
 function deletePlaylist(id) {
-    if (!confirm("حذف شود؟")) return;
+    if (!confirm("آیا از حذف این لیست مطمئن هستید؟")) return;
     let lists = getPlaylists();
     lists = lists.filter(l => l.id !== id);
     localStorage.setItem('naghme_playlists', JSON.stringify(lists));
@@ -1865,34 +1797,117 @@ function setActivePlaylist(id) {
     if (target) {
         localStorage.setItem('naghme_active_playlist', target.url);
         renderPlaylists();
-        alert("لیست فعال شد. برنامه را ببندید و دوباره باز کنید.");
+        alert("لیست فعال شد. صفحه مجدداً بارگذاری می‌شود.");
+        window.location.reload();
     }
 }
 
-// اضافه کردن دکمه تنظیمات به نوار بالا (سمت راست کنار بخش‌ها)
+// --- هوک کردن به دکمه تنظیمات اصلی ---
+function hookSettingsButton() {
+    var elements = document.querySelectorAll('button, div, span, a');
+    var found = false;
+    for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        if (el.innerText && el.innerText.trim() === 'تنظیمات' && !el.closest('#naghme-settings-modal')) {
+            el.onclick = function(e) {
+                e.preventDefault(); e.stopPropagation();
+                document.getElementById('naghme-settings-modal').style.display = 'block';
+                renderPlaylists();
+            };
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        // اگر دکمه تنظیمات پیدا نشد، یک دکمه شناور تمیز در بالا-چپ میسازیم
+        if (!document.getElementById('naghme-fallback-settings-btn')) {
+            var btn = document.createElement('button');
+            btn.id = 'naghme-fallback-settings-btn';
+            btn.innerHTML = '⚙️';
+            btn.style.cssText = 'position: fixed; top: 15px; left: 15px; background: #4e9f3d; color: white; border: none; border-radius: 50%; width: 45px; height: 45px; font-size: 22px; z-index: 99999; cursor: pointer;';
+            btn.onclick = function() {
+                document.getElementById('naghme-settings-modal').style.display = 'block';
+                renderPlaylists();
+            };
+            document.body.appendChild(btn);
+        }
+    }
+}
+
+// --- لیست کشویی داخل صفحه تلویزیون ---
+function injectInlineSelector() {
+    if (document.getElementById('inline-playlist-selector')) return; // اگر قبلا ساخته شده برنگرد
+
+    // پیدا کردن مکانی برای قرار دادن لیست
+    var firstChannel = document.querySelector('.channel-item, .channel-list');
+    if (!firstChannel) return; // اگر در صفحه تلویزیون نیستیم
+
+    var container = document.createElement('div');
+    container.style.cssText = 'padding: 10px; display: flex; justify-content: center; width: 100%; box-sizing: border-box;';
+    
+    var lists = getPlaylists();
+    var activeUrl = localStorage.getItem('naghme_active_playlist') || lists[0].url;
+
+    var select = document.createElement('select');
+    select.id = 'inline-playlist-selector';
+    select.style.cssText = 'padding: 10px; border-radius: 8px; background: #16213e; color: white; border: 2px solid #4e9f3d; font-family: inherit; font-size: 16px; width: 80%; max-width: 400px; text-align: center; direction: rtl;';
+
+    lists.forEach(function(item) {
+        var option = document.createElement('option');
+        option.value = item.url;
+        option.text = '📡 ' + item.name;
+        if (item.url === activeUrl) option.selected = true;
+        select.appendChild(option);
+    });
+
+    select.onchange = function() {
+        localStorage.setItem('naghme_active_playlist', this.value);
+        alert("در حال بارگذاری کانال‌های جدید...");
+        window.location.reload();
+    };
+
+    container.appendChild(select);
+
+    // قرار دادن قبل از اولین کانال
+    if (firstChannel.parentNode) {
+        firstChannel.parentNode.insertBefore(container, firstChannel);
+    }
+}
+
+// --- پشتیبانی از کلیدهای ریموت (Next/Prev) ---
+document.addEventListener('keydown', function(e) {
+    var keyCode = e.keyCode || e.which;
+    var isNext = (keyCode === 166 || keyCode === 176 || keyCode === 22); // کانال بعدی / Media Next
+    var isPrev = (keyCode === 167 || keyCode === 177 || keyCode === 21); // کانال قبلی / Media Prev
+
+    if (!isNext && !isPrev) return;
+
+    var selectEl = document.getElementById('inline-playlist-selector');
+    if (!selectEl) return; // فقط در صفحه تلویزیون کار میکند
+
+    e.preventDefault();
+    var lists = getPlaylists();
+    var currentUrl = localStorage.getItem('naghme_active_playlist') || lists[0].url;
+    var currentIndex = lists.findIndex(l => l.url === currentUrl);
+    if (currentIndex === -1) currentIndex = 0;
+
+    var nextIndex = currentIndex;
+    if (isNext) nextIndex = (currentIndex + 1) % lists.length;
+    else if (isPrev) nextIndex = (currentIndex - 1 + lists.length) % lists.length;
+
+    if (nextIndex !== currentIndex) {
+        var nextList = lists[nextIndex];
+        localStorage.setItem('naghme_active_playlist', nextList.url);
+        alert("تغییر لیست به: " + nextList.name);
+        window.location.reload();
+    }
+});
+
+// --- اجرای اولیه هنگام لود صفحه ---
 window.addEventListener('load', function() {
     setTimeout(function() {
-        // حذف دکمه شناور قبلی اگر وجود دارد
-        var oldFab = document.querySelector('button[style*="bottom: 20px"]');
-        if (oldFab) oldFab.remove();
-
-        // پیدا کردن نوار بالا و دکمه بخش‌ها
-        var navHeader = document.querySelector('header') || document.querySelector('.top-bar');
-        var menuButton = Array.from(document.querySelectorAll('button, div')).find(el => el.innerText.includes('بخش‌ها'));
-        
-        if (!document.getElementById('top-settings-btn')) {
-            var btn = document.createElement('button');
-            btn.id = 'top-settings-btn';
-            btn.innerHTML = '⚙️ تنظیمات';
-            btn.style.cssText = 'background: #4e9f3d; color: white; border: none; padding: 8px 15px; border-radius: 20px; font-size: 14px; cursor: pointer; font-family: inherit; margin-left: 10px;';
-            btn.onclick = openSettings;
-            
-            if (menuButton && menuButton.parentNode) {
-                menuButton.parentNode.insertBefore(btn, menuButton);
-            } else if (navHeader) {
-                navHeader.appendChild(btn);
-            }
-        }
+        hookSettingsButton();
+        injectInlineSelector();
     }, 1000);
 });
 // ==========================================
