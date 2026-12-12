@@ -27,7 +27,7 @@ const IPTV_GROUP_EN=Object.fromEntries(Object.entries(IPTV_GROUP_FA).map(([en,fa
 function iptvCategoryLabel(value){const v=String(value||'');if(v==='همه')return IPTV.lang==='en'?'All':'همه';if(v==='موردعلاقه‌ها')return IPTV.lang==='en'?'Favorites':'موردعلاقه‌ها';if(IPTV.lang==='en')return IPTV_GROUP_EN[v]||v;return IPTV_GROUP_FA[v]||v}
 function iptvGroupDisplay(value){return String(value||'سایر').split(';').map(x=>iptvCategoryLabel(x.trim())).join('; ')}
 function setIPTVLanguage(lang){IPTV.lang=lang==='en'?'en':'fa';kvSet('iptvLang',IPTV.lang);const b=$('#iptvLangToggle');if(b){b.textContent=IPTV.lang==='fa'?'EN':'فا';b.title=IPTV.lang==='fa'?'Switch IPTV categories to English':'تغییر دسته‌بندی‌های IPTV به فارسی';b.setAttribute('aria-label',b.title)}IPTV.chipSig='';IPTV.sig='';renderIPTV();}
-const IPTV_DEFAULT_URL='https://iptv-org.github.io/iptv/index.m3u';
+const IPTV_DEFAULT_URL=getActivePlaylistUrl();
 // فهرست‌های کشوری iptv-org به‌صورت تنبل و فقط هنگام انتخاب کشور دریافت می‌شوند.
 const IPTV_COUNTRY_CODES='af dz am au al bh bb br bg kh ca cl cn co dk eg fi fr ge de gr hk hu is in id ir iq il it jp kw mo my mx mn ma nl nz no om pk ps pa pe ph pl pt qa ro ru sa rs sg sk ad ao ar aw at az bs bd by be bo ba bn bf cm cv cr hr cw cy cz cd do ec sv gq ee et fo fj gm gh gd gp gt gy ht hn'.split(' ');
 const IPTV_COUNTRY_BASE='https://iptv-org.github.io/iptv/countries/';
@@ -163,7 +163,7 @@ const iptvCountryCache=new Map();
 const iptvCountryAliases={IR:'ایران',US:'آمریکا',RU:'روسیه',SU:'شوروی',GB:'بریتانیا',UK:'بریتانیا',TR:'ترکیه',DE:'آلمان',CN:'چین',IN:'هند',BR:'برزیل',CA:'کانادا',AU:'استرالیا',FR:'فرانسه',IT:'ایتالیا',JP:'ژاپن',SA:'عربستان سعودی',AE:'امارات متحده عربی',EG:'مصر',IQ:'عراق',PK:'پاکستان',PS:'فلسطین',QA:'قطر',KW:'کویت',BH:'بحرین',OM:'عمان',NZ:'نیوزیلند',NL:'هلند',GR:'یونان',ES:'اسپانیا',PT:'پرتغال',PL:'لهستان',RO:'رومانی',RS:'صربستان',AL:'آلبانی',AM:'ارمنستان',GE:'گرجستان',DK:'دانمارک',FI:'فنلاند',IS:'ایسلند',NO:'نروژ',HU:'مجارستان',BG:'بلغارستان',CL:'شیلی',CO:'کلمبیا',MX:'مکزیک',MA:'مراکش',ID:'اندونزی',MY:'مالزی',PH:'فیلیپین',SG:'سنگاپور',HK:'هنگ‌کنگ'};
 function iptvCountryLabel(code){code=String(code||'').toUpperCase();return iptvCountryAliases[code]||iptvCountryName(code).fa||code}
 function iptvFlag(code){return [...String(code||'').toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}
-const IPTV={url:IPTV_DEFAULT_URL,iranUrl:'https://iptv-org.github.io/iptv/countries/ir.m3u',channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,query:'',filtered:[],shown:0,sig:'',chipSig:''};
+const IPTV={url:IPTV_DEFAULT_URL,iranUrl:getActivePlaylistUrl(),channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,query:'',filtered:[],shown:0,sig:'',chipSig:''};
 window.IPTV=IPTV; // دسترسی امن پلیر بومی به فهرست کانال‌ها
 let iptvHls=null,iptvHlsLoader=null,iptvDash=null,iptvDashLoader=null,iptvAttached='',iptvToken=0,iptvLoadGeneration=0,iptvOn=false,iptvBuilt=false,iptvQT=0;
 let iptvScreenWakeLock=null,iptvWakeBound=false;
@@ -1765,7 +1765,7 @@ function getPlaylists() {
     let lists = localStorage.getItem('naghme_playlists');
     if (!lists) {
         // لیست پیش‌فرض
-        let defaultList = [{ id: 1, name: "پیش‌فرض (IPTV-org)", url: "https://iptv-org.github.io/iptv/index.m3u" }];
+        let defaultList = [{ id: 1, name: "پیش‌فرض (IPTV-org)", url: getActivePlaylistUrl() }];
         localStorage.setItem('naghme_playlists', JSON.stringify(defaultList));
         localStorage.setItem('naghme_active_playlist', defaultList[0].url);
         return defaultList;
@@ -1865,3 +1865,33 @@ window.addEventListener('load', function() {
     }, 2000);
 });
 // ==========================================
+
+
+
+// ==========================================
+// NAGHME TOP NAV SETTINGS BUTTON (v2.3.84)
+// ==========================================
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        // پیدا کردن منوی بالا (جایی که دکمه بخش‌ها هست)
+        var navMenu = document.querySelector('.nav-menu, header, .top-bar, #top-nav');
+        if (navMenu && !document.getElementById('top-settings-btn')) {
+            var btn = document.createElement('button');
+            btn.id = 'top-settings-btn';
+            btn.innerHTML = '⚙️ تنظیمات';
+            btn.style.cssText = 'background: #4e9f3d; color: white; border: none; padding: 8px 15px; border-radius: 20px; margin-right: 15px; font-size: 14px; cursor: pointer; font-family: inherit;';
+            btn.onclick = openSettings;
+            // اضافه کردن به ابتدای منو
+            navMenu.insertBefore(btn, navMenu.firstChild);
+        }
+    }, 1500);
+});
+
+
+function getActivePlaylistUrl() {
+    var active = localStorage.getItem('naghme_active_playlist');
+    if (active && active.trim() !== '') {
+        return active;
+    }
+    return 'https://iptv-org.github.io/iptv/index.m3u'; // پیش‌فرض
+}
