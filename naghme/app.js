@@ -1700,28 +1700,60 @@ document.addEventListener('keydown', function(event) {
 
 // // 
 // 
+// 
 // ==========================================
-// NAGHME NATIVE FOCUS ENABLER (v2.3.81)
+// NAGHME LEGACY EVENT LISTENER (v2.3.82)
 // ==========================================
-window.addEventListener('load', function() {
-    setTimeout(function() {
-        // پیدا کردن تمام عناصری که کاربر ممکن است روی آن‌ها کلیک کند
-        var clickables = document.querySelectorAll('div, button, a, [onclick], .channel-item, .nav-tab, .card');
-        var focusable = [];
-        
-        for (var i = 0; i < clickables.length; i++) {
-            var el = clickables[i];
-            // اگر قابل مشاهده بود و خودش یا والدش کلیک‌پذیر بود
-            if (el.offsetWidth > 0 && el.offsetHeight > 0) {
-                el.setAttribute('tabindex', '0');
-                focusable.push(el);
-            }
-        }
+function handleLegacyKey(e) {
+    var keyCode = e.keyCode || e.which;
+    var isUp = (keyCode === 38 || keyCode === 19);
+    var isDown = (keyCode === 40 || keyCode === 20);
+    var isLeft = (keyCode === 37 || keyCode === 21);
+    var isRight = (keyCode === 39 || keyCode === 22);
+    var isEnter = (keyCode === 13 || keyCode === 23);
 
-        // فوکوس اولیه روی اولین دکمه
-        if (focusable.length > 0) {
-            focusable[0].focus();
+    if (isEnter) {
+        if (document.activeElement && document.activeElement.click) {
+            document.activeElement.click();
         }
-    }, 1500); // صبر میکنیم تا صفحه کامل لود شود
-});
+        return;
+    }
+
+    if (!isUp && !isDown && !isLeft && !isRight) return;
+
+    var elementsNodeList = document.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item');
+    var focusableElements = [];
+    for (var i = 0; i < elementsNodeList.length; i++) {
+        var el = elementsNodeList[i];
+        if (el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled && el.style.display !== 'none') {
+            focusableElements.push(el);
+        }
+    }
+
+    if (focusableElements.length === 0) return;
+
+    var activeElement = document.activeElement;
+    var currentIndex = focusableElements.indexOf(activeElement);
+
+    if (currentIndex === -1) {
+        focusableElements[0].focus();
+        return;
+    }
+
+    var nextIndex = currentIndex;
+    if (isDown || isRight) {
+        nextIndex = (currentIndex + 1) % focusableElements.length;
+    } else if (isUp || isLeft) {
+        nextIndex = (currentIndex - 1 + focusableElements.length) % focusableElements.length;
+    }
+
+    if (nextIndex !== currentIndex) {
+        focusableElements[nextIndex].focus();
+        try { focusableElements[nextIndex].scrollIntoView(false); } catch(err) {}
+    }
+}
+
+// گوش دادن همزمان به document و window
+document.addEventListener('keydown', handleLegacyKey);
+window.addEventListener('keydown', handleLegacyKey);
 // ==========================================
