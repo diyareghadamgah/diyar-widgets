@@ -1698,24 +1698,28 @@ document.addEventListener('keydown', function(event) {
 
 
 
-// ==========================================
-// NAGHME SPATIAL NAVIGATION (v2.3.74 - Android 7 Compatible)
+// // ==========================================
+// NAGHME SPATIAL NAVIGATION (v2.3.78 - Ultra Compatible)
 // ==========================================
 document.addEventListener('keydown', function(e) {
     var keyCode = e.keyCode || e.which;
-    var isUp = (keyCode === 38 || e.key === 'ArrowUp');
-    var isDown = (keyCode === 40 || e.key === 'ArrowDown');
-    var isLeft = (keyCode === 37 || e.key === 'ArrowLeft');
-    var isRight = (keyCode === 39 || e.key === 'ArrowRight');
+    var isUp = (keyCode === 38 || keyCode === 19 || e.key === 'ArrowUp');
+    var isDown = (keyCode === 40 || keyCode === 20 || e.key === 'ArrowDown');
+    var isLeft = (keyCode === 37 || keyCode === 21 || e.key === 'ArrowLeft');
+    var isRight = (keyCode === 39 || keyCode === 22 || e.key === 'ArrowRight');
+    var isEnter = (keyCode === 13 || keyCode === 23 || e.key === 'Enter');
+
+    if (isEnter) {
+        if (document.activeElement && document.activeElement.click) {
+            document.activeElement.click();
+        }
+        return;
+    }
 
     if (!isUp && !isDown && !isLeft && !isRight) return;
-    
-    e.preventDefault(); 
+    e.preventDefault();
 
-    var elementsNodeList = document.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item'
-    );
-    
+    var elementsNodeList = document.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"]), .channel-item, .nav-tab, .settings-item');
     var focusableElements = [];
     for (var i = 0; i < elementsNodeList.length; i++) {
         var el = elementsNodeList[i];
@@ -1727,8 +1731,15 @@ document.addEventListener('keydown', function(e) {
     if (focusableElements.length === 0) return;
 
     var activeElement = document.activeElement;
-    
-    if (!activeElement || activeElement === document.body || focusableElements.indexOf(activeElement) === -1) {
+    var currentIndex = -1;
+    for (var k = 0; k < focusableElements.length; k++) {
+        if (focusableElements[k] === activeElement) {
+            currentIndex = k;
+            break;
+        }
+    }
+
+    if (currentIndex === -1) {
         focusableElements[0].focus();
         return;
     }
@@ -1779,36 +1790,9 @@ document.addEventListener('keydown', function(e) {
 
     if (bestMatch) {
         bestMatch.focus();
-        bestMatch.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-    }
-});
-// ==========================================
-
-// ==========================================
-// NAGHME DEBUG OVERLAY (v2.3.75)
-// ==========================================
-window.addEventListener('load', function() {
-    setTimeout(function() {
-        var dbg = document.createElement('div');
-        dbg.id = 'naghme-debug';
-        dbg.style.cssText = 'position:fixed; top:10px; right:10px; background:red; color:white; padding:10px; z-index:99999; font-family:monospace; font-size:16px; border-radius:5px;';
-        dbg.innerText = 'Debug Active';
-        document.body.appendChild(dbg);
-
-        var firstBtn = document.querySelector('button, .nav-tab, [tabindex="0"]');
-        if (firstBtn) {
-            firstBtn.focus();
-            dbg.innerText += ' | Focused!';
-        } else {
-            dbg.innerText += ' | No Focus!';
-        }
-    }, 1000);
-});
-
-document.addEventListener('keydown', function(e) {
-    var dbg = document.getElementById('naghme-debug');
-    if (dbg) {
-        dbg.innerText = 'KeyCode: ' + (e.keyCode || e.which);
+        try {
+            bestMatch.scrollIntoView(false); // سازگار با اندروید ۷
+        } catch(err) {}
     }
 });
 // ==========================================

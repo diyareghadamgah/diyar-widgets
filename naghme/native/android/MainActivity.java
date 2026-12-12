@@ -7,33 +7,7 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-                @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            android.widget.Toast.makeText(this, "Dispatch: " + event.getKeyCode(), android.widget.Toast.LENGTH_SHORT).show();
-            int keyCode = event.getKeyCode();
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_DPAD_UP:
-                case KeyEvent.KEYCODE_DPAD_DOWN:
-                case KeyEvent.KEYCODE_DPAD_LEFT:
-                case KeyEvent.KEYCODE_DPAD_RIGHT:
-                case KeyEvent.KEYCODE_DPAD_CENTER:
-                case KeyEvent.KEYCODE_ENTER:
-                case KeyEvent.KEYCODE_BACK:
-                    if (getBridge() != null && getBridge().getWebView() != null) {
-                        getBridge().getWebView().setFocusable(true);
-                        getBridge().getWebView().requestFocus();
-                        String js = "javascript:(function(){" +
-                            "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
-                            "document.dispatchEvent(e);" +
-                            "})()";
-                        getBridge().getWebView().evaluateJavascript(js, null);
-                    }
-                    return true;
-            }
-        }
-        return super.dispatchKeyEvent(event);
-    }
+                
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -90,4 +64,27 @@ public class MainActivity extends BridgeActivity {
         }
     }
     
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            int keyCode = event.getKeyCode();
+            if (keyCode >= 19 && keyCode <= 23) { // فقط کلیدهای جهت‌دار و OK
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().setFocusable(true);
+                    getBridge().getWebView().setFocusableInTouchMode(true);
+                    getBridge().getWebView().requestFocus();
+                    // تزریق مستقیم کلید به جاوااسکریپت
+                    String js = "javascript:(function(){" +
+                        "var e=new KeyboardEvent('keydown',{keyCode:" + keyCode + ",which:" + keyCode + ",bubbles:true,cancelable:true});" +
+                        "document.dispatchEvent(e);" +
+                        "})()";
+                    getBridge().getWebView().evaluateJavascript(js, null);
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
 }
