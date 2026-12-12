@@ -1658,3 +1658,20 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
  .settings-note{padding-inline:10px}
  .settings-folder-row{margin-inline:10px}
 }
+
+
+/* Classic IPTV settings dialog */
+dialog.iptv-settings-dialog{width:min(94vw,560px);padding:0;border-radius:8px;max-height:88dvh}
+.iptv-settings-heading{display:flex;align-items:center;gap:12px;padding:15px 16px 13px;background:var(--bg);border-bottom:1px solid var(--s2)}
+.iptv-settings-symbol{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--s2);border-radius:7px;font-size:21px}
+.iptv-settings-heading h3{margin:0 0 3px;font-size:16px}
+.iptv-settings-heading small{font-size:11px;color:var(--mu)}
+.iptv-settings-summary{white-space:pre-line;margin:0;padding:11px 15px;border-bottom:1px solid var(--s2);font-size:11px;line-height:1.8}
+.iptv-settings-list{padding:4px 12px 8px}
+.iptv-settings-group{padding:11px 4px 6px;color:var(--ac2);font-size:12px;font-weight:700;border-bottom:1px solid var(--s2);margin-bottom:5px}
+dialog.iptv-settings-dialog button.iptv-settings-row{display:flex;align-items:center;gap:10px;min-height:42px;margin:4px 0;padding:7px 9px;border-radius:5px;background:var(--bg);font-size:12px}
+.iptv-settings-index{display:grid;place-items:center;flex:0 0 24px;height:24px;border:1px solid var(--s2);border-radius:4px;color:var(--mu);font-size:10px}
+.iptv-settings-row>span:nth-child(2){flex:1}
+.iptv-settings-arrow{font-size:19px;color:var(--mu)}
+dialog.iptv-settings-dialog button.iptv-settings-close{margin:8px 12px 12px;width:calc(100% - 24px);text-align:center;min-height:38px;border-radius:5px}
+@media(max-width:480px){dialog.iptv-settings-dialog{width:96vw;max-height:90dvh}.iptv-settings-heading{padding:12px}.iptv-settings-list{padding-inline:9px}}
