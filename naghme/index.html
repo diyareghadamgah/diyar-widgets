@@ -58,4 +58,24 @@
 <input type="file" id="fDir" webkitdirectory multiple hidden><input type="file" id="fFiles" accept="audio/*,.mp3,.m4a,.flac,.ogg,.opus,.wav,.aac,.wma" multiple hidden><input type="file" id="fImg" accept="image/*" hidden><input type="file" id="fJson" accept=".json" hidden><input type="file" id="videoFiles" accept="video/*,.mkv,.avi,.ts,.3gp" multiple hidden><input type="file" id="videoFolder" accept="video/*,.mkv,.avi,.ts,.3gp" webkitdirectory directory multiple hidden><input type="file" id="subtitleFile" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden><input type="file" id="iptvFile" accept="*/*" hidden>
 <audio id="au" preload="metadata"></audio><noscript>برای اجرای نغمه جاوااسکریپت باید فعال باشد.</noscript><script defer src="platform.js"></script><script defer src="folder-shortcuts.js"></script><script defer src="tags.js"></script><script defer src="app.js"></script>
 <script defer src="native-player.js"></script><script defer src="radio.js?v=3"></script><script defer src="iptv-native.js"></script><script defer src="video.js"></script><script defer src="player-settings.js"></script><script defer src="iptv-web-controls.js"></script><script defer src="mode-shell.js"></script>
+
+<!-- NAGHME SETTINGS UI -->
+<div id="naghme-settings-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #1a1a2e; z-index: 10000; overflow-y: auto; color: white; padding: 20px; box-sizing: border-box; font-family: Tahoma, sans-serif;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 15px; margin-bottom: 20px;">
+        <h2 style="margin: 0; color: #ffd700;">⚙️ تنظیمات</h2>
+        <button onclick="closeSettings()" style="background: #e94560; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-size: 16px;">بستن ✖</button>
+    </div>
+
+    <div style="background: #16213e; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0; color: #4e9f3d;">📺 لیست‌های پخش (Playlists)</h3>
+        <div id="playlists-container" style="margin-bottom: 15px;"></div>
+        
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <input type="text" id="new-pl-name" placeholder="نام لیست (مثلاً: فارسی)" style="flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #444; background: #0f3460; color: white;">
+            <input type="text" id="new-pl-url" placeholder="آدرس M3U (مثلاً: https://...)" style="flex: 2; padding: 10px; border-radius: 5px; border: 1px solid #444; background: #0f3460; color: white;">
+            <button onclick="addPlaylist()" style="background: #4e9f3d; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;">➕ افزودن</button>
+        </div>
+    </div>
+</div>
+
 </body></html>
