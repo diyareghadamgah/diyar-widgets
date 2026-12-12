@@ -68,17 +68,30 @@ public class MainActivity extends BridgeActivity {
     
 
 
+    
+
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
-            if (keyCode >= 19 && keyCode <= 23) { // D-Pad & OK
-                if (getBridge() != null && getBridge().getWebView() != null) {
-                    // فراخوانی مستقیم تابع جاوااسکریپت به جای شبیه‌سازی کیبورد
-                    String js = "javascript:if(window.remoteNavigation){window.remoteNavigation(" + keyCode + ");}";
-                    getBridge().getWebView().evaluateJavascript(js, null);
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                android.webkit.WebView wv = getBridge().getWebView();
+                wv.setFocusable(true);
+                wv.setFocusableInTouchMode(true);
+                wv.requestFocus();
+
+                // استفاده از فوکوس بومی اندروید
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return wv.requestFocus(android.view.View.FOCUS_UP);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return wv.requestFocus(android.view.View.FOCUS_DOWN);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return wv.requestFocus(android.view.View.FOCUS_LEFT);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return wv.requestFocus(android.view.View.FOCUS_RIGHT);
+                
+                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                    // برای دکمه OK، از loadUrl استفاده می‌کنیم (مطمئن‌ترین روش در اندروید ۷)
+                    wv.loadUrl("javascript:if(document.activeElement){document.activeElement.click();}");
+                    return true;
                 }
-                return true;
             }
         }
         return super.dispatchKeyEvent(event);

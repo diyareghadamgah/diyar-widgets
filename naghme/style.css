@@ -1596,3 +1596,13 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
  body.mode-radio .radio-settings-anchor{position:relative!important;z-index:830!important}
  body.mode-radio .radio-settings-panel{position:absolute!important;top:calc(100% + 8px)!important;right:0!important;z-index:99999!important;max-height:min(60dvh,520px)!important}
 }
+
+/* NAGHME NATIVE FOCUS HIGHLIGHT */
+*:focus {
+    outline: 4px solid #FFD700 !important;
+    box-shadow: 0 0 15px #FFD700 !important;
+    background-color: rgba(255, 215, 0, 0.2) !important;
+    transform: scale(1.05);
+    transition: all 0.2s ease;
+    z-index: 9999;
+}

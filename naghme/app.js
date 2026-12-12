@@ -1699,67 +1699,29 @@ document.addEventListener('keydown', function(event) {
 
 
 // // 
+// 
 // ==========================================
-// NAGHME DIRECT FOCUS CONTROLLER (v2.3.79)
+// NAGHME NATIVE FOCUS ENABLER (v2.3.81)
 // ==========================================
-window.remoteNavigation = function(keyCode) {
-    var elements = document.querySelectorAll('button, .nav-tab, [tabindex="0"], .channel-item, .settings-item, a');
-    var focusable = [];
-    
-    // فیلتر کردن عناصری که قابل مشاهده و فوکوس هستند
-    for (var i = 0; i < elements.length; i++) {
-        var el = elements[i];
-        if (el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled) {
-            focusable.push(el);
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        // پیدا کردن تمام عناصری که کاربر ممکن است روی آن‌ها کلیک کند
+        var clickables = document.querySelectorAll('div, button, a, [onclick], .channel-item, .nav-tab, .card');
+        var focusable = [];
+        
+        for (var i = 0; i < clickables.length; i++) {
+            var el = clickables[i];
+            // اگر قابل مشاهده بود و خودش یا والدش کلیک‌پذیر بود
+            if (el.offsetWidth > 0 && el.offsetHeight > 0) {
+                el.setAttribute('tabindex', '0');
+                focusable.push(el);
+            }
         }
-    }
-    
-    if (focusable.length === 0) return;
 
-    var active = document.activeElement;
-    var currentIndex = focusable.indexOf(active);
-
-    // اگر هیچ چیز فوکوس نبود، اولین عنصر را انتخاب کن
-    if (currentIndex === -1) {
-        focusable[0].focus();
-        highlightElement(focusable[0]);
-        return;
-    }
-
-    var nextIndex = currentIndex;
-
-    // ۱۹=بالا، ۲۰=پایین، ۲۱=چپ، ۲۲=راست، ۲۳=اوکی
-    if (keyCode === 20 || keyCode === 22) { // پایین / راست
-        nextIndex = (currentIndex + 1) % focusable.length;
-    } else if (keyCode === 19 || keyCode === 21) { // بالا / چپ
-        nextIndex = (currentIndex - 1 + focusable.length) % focusable.length;
-    } else if (keyCode === 23) { // دکمه OK
-        if (active && active.click) {
-            active.click();
+        // فوکوس اولیه روی اولین دکمه
+        if (focusable.length > 0) {
+            focusable[0].focus();
         }
-        return;
-    }
-
-    if (nextIndex !== currentIndex) {
-        focusable[nextIndex].focus();
-        highlightElement(focusable[nextIndex]);
-        // اسکرول ساده و سازگار با اندروید ۷
-        try { focusable[nextIndex].scrollIntoView(false); } catch(e) {}
-    }
-};
-
-function highlightElement(el) {
-    // پاک کردن هایلایت قبلی
-    var prev = document.querySelectorAll('.remote-highlight');
-    for (var i = 0; i < prev.length; i++) {
-        prev[i].style.outline = 'none';
-        prev[i].classList.remove('remote-highlight');
-    }
-    // اعمال هایلایت جدید (چون استایل :focus در اندروید ۷ گاهی کار نمیکند)
-    if (el) {
-        el.style.outline = '3px solid #FFD700'; // حاشیه زرد طلایی
-        el.style.outlineOffset = '2px';
-        el.classList.add('remote-highlight');
-    }
-}
+    }, 1500); // صبر میکنیم تا صفحه کامل لود شود
+});
 // ==========================================
