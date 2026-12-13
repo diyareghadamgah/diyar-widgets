@@ -689,27 +689,35 @@ async function testIPTVSourceHealth(){
 async function manageIPTVPlaylist(){
  await restoreImportedIPTV();
  try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
+ const directCount=IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length;
+ const actions=[
+  ['بررسی سلامت منابع IPTV ('+fa(IPTV_COMMUNITY_SOURCES.length)+' منبع مکمل)',()=>testIPTVSourceHealth()],
+  ['دریافت شبکه‌های مکمل (اختیاری)',()=>loadIPTVCommunitySources().then(n=>toast(fa(n)+' شبکه از منابع مکمل دریافت شد.')).catch(e=>toast('بارگذاری منابع مکمل ناموفق بود.'))],
+  ['آزمایش موقت نشانی یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['آزمایش نشانی‌های دلخواه',()=>testTemporaryIPTVSources('url')],['آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'نشانی و فایل فقط برای آزمایش خوانده می‌شوند و در فهرست نغمه ذخیره نمی‌شوند.')],
+  ['مدیریت فهرست‌های پخش (آدرس و فایل)',()=>manageIPTVPlaylists()],
+  [(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
+  [(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
+  ['افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
+  ['مدیریت شبکه‌های دستی ('+fa(directCount)+')',()=>manageDirectIPTVChannels()]
+ ];
+ sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+(IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال')+'\nفایل‌های واردشده: '+fa(IPTV_IMPORTED.channels.filter(c=>c.importedFile).length+IPTV_IMPORTED.localFiles.length)+' • شبکه‌های دستی: '+fa(directCount)+'\n\nبرای افزودن یا تغییر نشانی اینترنتی و انتخاب فایل M3U/M3U8، وارد «مدیریت فهرست‌های پخش» شوید.');
+}
+async function manageIPTVPlaylists(){
+ await restoreImportedIPTV();
  const groups=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>[c.importedFile,{name:c.importedFile,keys:[]}])).values()];
  for(const g of groups)g.keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===g.name).map(c=>c.key);
  const locals=IPTV_IMPORTED.localFiles.map(x=>({name:x.name||'فایل M3U8 محلی',keys:[x.key],local:true}));
  const files=[...groups,...locals];
  const active=IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال';
  const actions=[
-  ['🧪 بررسی سلامت منابع IPTV ('+fa(IPTV_COMMUNITY_SOURCES.length)+' منبع مکمل)',()=>testIPTVSourceHealth()],
-  ['🌐 دریافت شبکه‌های مکمل (اختیاری)',()=>loadIPTVCommunitySources().then(n=>toast(fa(n)+' شبکه از منابع مکمل دریافت شد.')).catch(e=>toast('بارگذاری منابع مکمل ناموفق بود.'))],
-  ['🧪 آزمایش موقت لینک یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')],
-  ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
-  ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
-  ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
-  ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
-  ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
-  ['📂 افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
-  ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
-  ['🗂 شبکه‌های دستی ('+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+')',()=>manageDirectIPTVChannels()]
+  ['افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
+  ['افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
+  ['غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}]
  ];
  if(files.length){
-  actions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
-  actions.push(['🗑 حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
+  actions.push(...files.map(file=>['حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylists()}]));
+  actions.push(['حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
    const keys=new Set([...groups.flatMap(g=>g.keys),...locals.flatMap(g=>g.keys)]);
    if(!keys.size||!confirm('همهٔ '+fa(files.length)+' فایل واردشده و تمام شبکه‌های داخل آن‌ها حذف شوند؟ فهرست‌های اینترنتی، فهرست پیش‌فرض و شبکه‌های دستی حفظ می‌شوند.'))return;
    if(IPTV.current&&keys.has(IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
@@ -719,10 +727,10 @@ async function manageIPTVPlaylist(){
    IPTV.favorites=IPTV.favorites.filter(k=>!keys.has(k));
    await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);await kvSet('iptvLocalM3U8',[]);await kvSet('iptvFav',IPTV.favorites);
    IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!keys.has(c.key)));
-   IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylist();
+   IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylists();
   }]);
- }else actions.push(['📂 هنوز فایل محلی وارد نشده است',()=>toast('برای افزودن فایل، گزینهٔ افزودن فایل M3U / M3U8 را انتخاب کن.')]);
- sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nاز این قسمت می‌توان فهرست آنلاین، منابع مکمل، فایل‌های واردشده و شبکه‌های دستی را مدیریت کرد. حذف فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند؛ فهرست پیش‌فرض نغمه و منابع اینترنتی مستقل باقی می‌مانند.');
+ }else actions.push(['هنوز فایل فهرستی وارد نشده است',()=>toast('برای افزودن فهرست، نشانی آنلاین یا فایل M3U / M3U8 را انتخاب کنید.')]);
+ sheet('مدیریت فهرست‌های پخش',actions,'منبع آنلاین فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+'\n\nدر این بخش می‌توانید هم نشانی اینترنتی فهرست را ثبت کنید و هم فایل M3U/M3U8 را از حافظه انتخاب، مشاهده یا حذف کنید.');
 }
 // تشخیص نوع جریان از پسوند، پارامترهای URL یا metadata؛ برای لینک‌های امضاشده و بدون پسوند هم کاربرد دارد.
 function iptvStreamMimeType(channel){
@@ -1322,7 +1330,7 @@ let vsT;function render(){const t=S.view.t,c=cur();freeURLs(new Set(c&&c.cid?['c
  if(t!=='scan'){clearTimeout(vsT);vsT=setTimeout(()=>kvSet('view',{v:S.view,filter:S.filter,sort:S.sort}),300)}}
 /* ---------- Dialogs & helpers ---------- */
 const dlg=$('#dlg');
-const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg._t=Date.now();const tvSettings=t==='تنظیمات تلویزیون';dlg.classList.toggle('iptv-settings-dialog',tvSettings);const sections={0:'وضعیت و سلامت منابع',1:'منابع و فهرست‌های آنلاین',3:'مدیریت فهرست اصلی',6:'منابع جهانی مکمل',8:'فایل‌ها و شبکه‌های واردشده',9:'افزودن و مدیریت شبکه‌ها'};let rows='';b.forEach((x,i)=>{if(tvSettings&&sections[i])rows+='<div class="iptv-settings-group">'+esc(sections[i])+'</div>';rows+='<button data-k="'+i+'" class="iptv-settings-row"><span class="iptv-settings-index">'+fa(i+1)+'</span><span>'+esc(x[0])+'</span><span class="iptv-settings-arrow">‹</span></button>'});dlg.innerHTML='<div class="iptv-settings-heading"><span class="iptv-settings-symbol">📺</span><div><h3>'+esc(t)+'</h3><small>مدیریت کلاسیک تلویزیون اینترنتی نغمه</small></div></div>'+(body?'<p class="d iptv-settings-summary">'+esc(body)+'</p>':'')+(tvSettings?'<div class="iptv-settings-list">'+rows+'</div>':rows)+'<button data-k="x" class="ghost iptv-settings-close">بستن</button>';dlg._b=b;dlg.showModal()};
+const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg._t=Date.now();const tvMenu=t==='تنظیمات تلویزیون'||t==='مدیریت فهرست‌های پخش';dlg.classList.toggle('iptv-settings-dialog',tvMenu);const sections=t==='تنظیمات تلویزیون'?{0:'وضعیت و آزمایش',3:'مدیریت فهرست‌های پخش',4:'منابع جهانی',6:'شبکه‌های دستی'}:{};const glyphs=['◉','⇄','⌕','▤','◎','▦','＋','☷','×'];let rows='';b.forEach((x,i)=>{if(tvMenu&&sections[i])rows+='<div class="iptv-settings-group">'+esc(sections[i])+'</div>';const label=String(x[0]).replace(/^[^\\p{L}\\p{N}]+/u,'');rows+='<button data-k="'+i+'" class="iptv-settings-row"><span class="iptv-settings-index">'+fa(i+1)+'</span><span class="iptv-settings-glyph">'+glyphs[i%glyphs.length]+'</span><span class="iptv-settings-label">'+esc(label)+'</span><span class="iptv-settings-arrow">‹</span></button>'});dlg.innerHTML='<div class="iptv-settings-heading"><span class="iptv-settings-symbol">'+(t==='تنظیمات تلویزیون'?'TV':'≡')+'</span><div><h3>'+esc(t)+'</h3><small>مدیریت تلویزیون اینترنتی نغمه</small></div></div>'+(body?'<p class="d iptv-settings-summary">'+esc(body)+'</p>':'')+(tvMenu?'<div class="iptv-settings-list">'+rows+'</div>':rows)+'<button data-k="x" class="ghost iptv-settings-close">بستن</button>';dlg._b=b;dlg.showModal()};
 dlg.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
  dlg.close();if(k!=='x'&&dlg._b[k])dlg._b[k][1]()};
 const savePl=()=>kvSet('pl',S.pl),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
