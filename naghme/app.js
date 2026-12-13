@@ -709,37 +709,8 @@ async function manageIPTVPlaylist(){
  ];
  sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+(IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال')+'\nفایل‌های واردشده: '+fa(IPTV_IMPORTED.channels.filter(c=>c.importedFile).length+IPTV_IMPORTED.localFiles.length)+' • شبکه‌های دستی: '+fa(directCount)+'\n\nبرای افزودن یا تغییر نشانی اینترنتی و انتخاب فایل M3U/M3U8، وارد «مدیریت فهرست‌های پخش» شوید.');
 }
-async function manageIPTVPlaylists(){
- await restoreImportedIPTV();
- const groups=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>[c.importedFile,{name:c.importedFile,keys:[]}])).values()];
- for(const g of groups)g.keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===g.name).map(c=>c.key);
- const locals=IPTV_IMPORTED.localFiles.map(x=>({name:x.name||'فایل M3U8 محلی',keys:[x.key],local:true}));
- const files=[...groups,...locals];
- const active=IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال';
- const actions=[
-  ['افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
-  ['افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
-  ['بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
-  ['غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}]
- ];
- if(files.length){
-  actions.push(...files.map(file=>['حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylists()}]));
-  actions.push(['حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
-   const keys=new Set([...groups.flatMap(g=>g.keys),...locals.flatMap(g=>g.keys)]);
-   if(!keys.size||!confirm('همهٔ '+fa(files.length)+' فایل واردشده و تمام شبکه‌های داخل آن‌ها حذف شوند؟ فهرست‌های اینترنتی، فهرست پیش‌فرض و شبکه‌های دستی حفظ می‌شوند.'))return;
-   if(IPTV.current&&keys.has(IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
-   IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>!c.importedFile);
-   IPTV_IMPORTED.localFiles.forEach(x=>{if(x.url)try{URL.revokeObjectURL(x.url)}catch{}});
-   IPTV_IMPORTED.localFiles=[];
-   IPTV.favorites=IPTV.favorites.filter(k=>!keys.has(k));
-   await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);await kvSet('iptvLocalM3U8',[]);await kvSet('iptvFav',IPTV.favorites);
-   IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!keys.has(c.key)));
-   IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylists();
-  }]);
- }else actions.push(['هنوز فایل فهرستی وارد نشده است',()=>toast('برای افزودن فهرست، نشانی آنلاین یا فایل M3U / M3U8 را انتخاب کنید.')]);
- sheet('مدیریت فهرست‌های پخش',actions,'منبع آنلاین فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+'\n\nدر این بخش می‌توانید هم نشانی اینترنتی فهرست را ثبت کنید و هم فایل M3U/M3U8 را از حافظه انتخاب، مشاهده یا حذف کنید.');
-}
-// تشخیص نوع جریان از پسوند، پارامترهای URL یا metadata؛ برای لینک‌های امضاشده و بدون پسوند هم کاربرد دارد.
+// مدیر قدیمی جداگانه حذف شد؛ مدیریت فهرست‌ها از پنل یکپارچه انجام می‌شود.
+
 function iptvStreamMimeType(channel){
  const raw=String(channel&&channel.url||'');
  const explicit=String(channel&&(channel.mimeType||channel.mime_type||channel.contentType||'')||'').trim().toLowerCase();
