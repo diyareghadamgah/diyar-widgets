@@ -207,6 +207,9 @@ async function restoreImportedIPTV(){
  if(IPTV_IMPORTED.restoring)return IPTV_IMPORTED.restoring;
  IPTV_IMPORTED.restoring=(async()=>{
   try{IPTV_IMPORTED.channels=await kvGet('iptvImportedChannels')||[]}catch(e){console.warn('iptvImportedChannels',e)}
+  let migrated=false;const legacyIds=new Map();
+  for(const channel of IPTV_IMPORTED.channels){if(!channel||!channel.importedFile||channel.importFileId)continue;const n=String(channel.importedFile);if(!legacyIds.has(n))legacyIds.set(n,'legacy-'+encodeURIComponent(n));channel.importFileId=legacyIds.get(n);migrated=true}
+  if(migrated)await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);
   let files=[];try{files=await kvGet('iptvLocalM3U8')||[]}catch(e){console.warn('iptvLocalM3U8',e)}
   for(const item of files){
    try{if(!item||!item.blob||typeof URL.createObjectURL!=='function')continue;
@@ -466,8 +469,9 @@ async function setIPTVPlaylistUrl(raw){
  if(window.NaghmeNativeIPTV)window.NaghmeNativeIPTV.hide();
  iptvLoadGeneration++;IPTV.loading=false;iptvRelease();
  // حذف موقت فقط وضعیت نمایش را خاموش می‌کند؛ آدرس ذخیره‌شده دست‌نخورده می‌ماند.
- if(value){IPTV.url=value;await kvSet('iptvUrl',value);await kvSet('iptvDefaultEnabled',true)}
- else{IPTV.url='';await kvSet('iptvDefaultEnabled',false)}
+ if(value){IPTV.url=value;await kvSet('iptvUrl',value);await kvSet('iptvDefaultEnabled',true);localStorage.setItem('naghme_active_playlist',value)}
+ else{IPTV.url='';await kvSet('iptvDefaultEnabled',false);localStorage.removeItem('naghme_active_playlist')}
+ localStorage.removeItem('naghme_active_imported_file');
  IPTV.channels=mergeIPTVChannels([]);IPTV.current=null;IPTV.active='';IPTV.playError='';IPTV.loadedAt=0;
  IPTV.error=value?'':'فهرست اینترنتی موقتاً پنهان شده است؛ برای بازگرداندن فهرست پیش‌فرض از گزینهٔ «بازگشت به فهرست پیش‌فرض نغمه» استفاده کن.';
  IPTV.category='همه';IPTV.country='همه';IPTV.iranMode=false;IPTV.query='';const search=$('#iptvSearch');if(search)search.value='';IPTV.sig='';IPTV.chipSig='';IPTV.countrySig='';renderIPTV();
@@ -1031,7 +1035,7 @@ function iptvFiltered(){
  const q=iptvNorm(IPTV.query).trim(),cat=IPTV.category,fav=cat==='موردعلاقه‌ها',all=cat==='همه'||fav,country=IPTV.country;
  const selectedFile=localStorage.getItem('naghme_active_imported_file')||'';
  const baseSource=IPTV.iranMode?IPTV.iranChannels:IPTV.channels;
- const source=selectedFile?baseSource.filter(c=>c.importedFile===selectedFile):baseSource;
+ const source=selectedFile?baseSource.filter(c=>c.importFileId===selectedFile):baseSource;
  return source.filter(c=>(all||c.groups.includes(cat))&&(!fav||IPTV.favorites.includes(c.key))&&(country==='همه'||iptvCountryLabels(c).includes(country))&&(!q||c.search.includes(q)))
 }
 function iptvRowHtml(c){
@@ -1115,8 +1119,9 @@ async function onIPTVFileSelected(e){
     stale.forEach(x=>{if(x.url)try{URL.revokeObjectURL(x.url)}catch{}});
     if(stale.length){IPTV_IMPORTED.localFiles=IPTV_IMPORTED.localFiles.filter(x=>x.name!==name);await tx('kv','readwrite',store=>store.put(IPTV_IMPORTED.localFiles.map(({url,channel,...item})=>item),'iptvLocalM3U8'));IPTV.favorites=IPTV.favorites.filter(k=>!staleKeys.has(k));await kvSet('iptvFav',IPTV.favorites)}
    }
+   const importFileId='file-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
    const map=new Map(IPTV_IMPORTED.channels.map(c=>[c.key,c]));
-   let added=0;for(const c of parsed){if(!map.has(c.key))added++;map.set(c.key,{...c,importedFile:name})}
+   let added=0;for(const c of parsed){if(!map.has(c.key))added++;map.set(c.key,{...c,importedFile:name,importFileId})}
    IPTV_IMPORTED.channels=[...map.values()];
    await tx('kv','readwrite',store=>store.put(IPTV_IMPORTED.channels,'iptvImportedChannels'));
    IPTV.channels=mergeIPTVChannels(IPTV.channels);
@@ -1757,61 +1762,53 @@ function playlistEscape(value){
 }
 function getPlaylistHtml(){
  const lists=getPlaylists();
- const activeUrl=localStorage.getItem('naghme_active_playlist')||'';
+ const activeUrl=IPTV.url||localStorage.getItem('naghme_active_playlist')||'';
  const activeImported=localStorage.getItem('naghme_active_imported_file')||'';
- const importedFiles=[...new Set(IPTV_IMPORTED.channels.map(c=>c.importedFile).filter(Boolean))];
- const importedHtml=importedFiles.map((name,index)=>{
-  const isActive=activeImported===name;
-  const count=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).length;
-  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'"><div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(name)+'</div><div class="naghme-playlist-url">فایل محلی • '+fa(count)+' کانال</div><div class="naghme-playlist-status">'+(isActive?'● فایل فعال':'○ فایل غیرفعال')+'</div></div><div class="naghme-playlist-actions">'+(!isActive?'<button type="button" class="naghme-playlist-btn is-primary" onclick="activateImportedPlaylist(decodeURIComponent(\''+encodeURIComponent(name).replace(/'/g,'%27')+'\'))">فعال‌سازی</button>':'')+'<button type="button" class="naghme-playlist-btn is-danger" onclick="removeImportedPlaylistByName(decodeURIComponent(\''+encodeURIComponent(name).replace(/'/g,'%27')+'\'))">حذف</button></div></article>';
+ const importedFiles=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>[c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)),{id:c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)),name:c.importedFile}])).values()];
+ const importedHtml=importedFiles.map(file=>{
+  const isActive=activeImported===file.id;
+  const count=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===file.id).length;
+  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'"><div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(file.name)+'</div><div class="naghme-playlist-url">فایل محلی • '+fa(count)+' کانال</div><div class="naghme-playlist-status">'+(isActive?'● فایل فعال':'○ فایل غیرفعال')+'</div></div><div class="naghme-playlist-actions">'+(!isActive?'<button type="button" class="naghme-playlist-btn is-primary" data-import-action="activate" data-file-id="'+encodeURIComponent(file.id)+'">فعال‌سازی</button>':'')+'<button type="button" class="naghme-playlist-btn is-danger" data-import-action="remove" data-file-id="'+encodeURIComponent(file.id)+'">حذف</button></div></article>';
  }).join('');
  const listItemsHtml=lists.map(item=>{
   const isActive=item.url===activeUrl;
-  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'">'+
-   '<div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(item.name)+'</div>'+
-   '<div class="naghme-playlist-url" dir="ltr">'+playlistEscape(item.url)+'</div>'+
-   '<div class="naghme-playlist-status">'+(isActive?'● فهرست فعال':'○ فهرست غیرفعال')+'</div></div>'+
-   '<div class="naghme-playlist-actions">'+
-   (!isActive?'<button type="button" class="naghme-playlist-btn is-primary" onclick="setActivePlaylist('+Number(item.id)+')">فعال‌سازی</button>':'')+
-   '<button type="button" class="naghme-playlist-btn" onclick="editPlaylist('+Number(item.id)+')">ویرایش</button>'+
-   '<button type="button" class="naghme-playlist-btn is-danger" onclick="deletePlaylist('+Number(item.id)+')">حذف</button>'+
-   '</div></article>';
+  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'"><div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(item.name)+'</div><div class="naghme-playlist-url" dir="ltr">'+playlistEscape(item.url)+'</div><div class="naghme-playlist-status">'+(isActive?'● فهرست فعال':'○ فهرست غیرفعال')+'</div></div><div class="naghme-playlist-actions">'+(!isActive?'<button type="button" class="naghme-playlist-btn is-primary" onclick="setActivePlaylist('+Number(item.id)+')">فعال‌سازی</button>':'')+'<button type="button" class="naghme-playlist-btn" onclick="editPlaylist('+Number(item.id)+')">ویرایش</button><button type="button" class="naghme-playlist-btn is-danger" onclick="deletePlaylist('+Number(item.id)+')">حذف</button></div></article>';
  }).join('');
- return '<section id="naghme-injected-playlist-section" class="naghme-playlist-manager">'+
-  '<div class="naghme-playlist-heading"><span class="naghme-playlist-heading-icon">▤</span><div><h3>مدیریت فهرست‌های پخش</h3><p>فهرست‌های اینترنتی و فایل‌های کانال را از این قسمت مدیریت کنید.</p></div></div>'+
-  '<div class="naghme-playlist-list">'+(listItemsHtml||'')+importedHtml+((!listItemsHtml&&!importedHtml)?'<p class="naghme-playlist-empty">هنوز فهرستی اضافه نشده است.</p>':'')+'</div>'+
-  '<div class="naghme-playlist-add"><h4>افزودن فهرست اینترنتی</h4>'+
-  '<label for="new-pl-name">نام دلخواه فهرست</label><input type="text" id="new-pl-name" placeholder="مثلاً: شبکه‌های فارسی" autocomplete="off">'+
-  '<label for="new-pl-url">نشانی اینترنتی فهرست (M3U / M3U8)</label><input type="url" id="new-pl-url" dir="ltr" placeholder="https://example.com/playlist.m3u" autocomplete="url">'+
-  '<button type="button" class="naghme-playlist-submit" onclick="addNewPlaylist()">＋ افزودن فهرست اینترنتی</button>'+
-  '<div class="naghme-playlist-file"><div><strong>افزودن فایل از گوشی</strong><small>فایل فهرست M3U یا M3U8 را از حافظه انتخاب کنید.</small></div><button type="button" class="naghme-playlist-btn is-primary" onclick="document.getElementById(\'iptvFile\').click()">انتخاب فایل</button></div>'+
-  '<p class="naghme-playlist-footnote">فایل انتخاب‌شده در بخش فایل‌های واردشده تلویزیون ذخیره و قابل مدیریت خواهد بود.</p></div>'+
- '</section>';
+ return '<section id="naghme-injected-playlist-section" class="naghme-playlist-manager"><div class="naghme-playlist-heading"><span class="naghme-playlist-heading-icon">▤</span><div><h3>مدیریت فهرست‌های پخش</h3><p>فهرست‌های اینترنتی و فایل‌های کانال را از این قسمت مدیریت کنید.</p></div></div><div class="naghme-playlist-list">'+(listItemsHtml||'')+importedHtml+((!listItemsHtml&&!importedHtml)?'<p class="naghme-playlist-empty">هنوز فهرستی اضافه نشده است.</p>':'')+'</div><div class="naghme-playlist-add"><h4>افزودن فهرست اینترنتی</h4><label for="new-pl-name">نام دلخواه فهرست</label><input type="text" id="new-pl-name" placeholder="مثلاً: شبکه‌های فارسی" autocomplete="off"><label for="new-pl-url">نشانی اینترنتی فهرست (M3U / M3U8)</label><input type="url" id="new-pl-url" dir="ltr" placeholder="https://example.com/playlist.m3u" autocomplete="url"><button type="button" class="naghme-playlist-submit" onclick="addNewPlaylist()">＋ افزودن فهرست اینترنتی</button><div class="naghme-playlist-file"><div><strong>افزودن فایل از گوشی</strong><small>فایل فهرست M3U یا M3U8 را از حافظه انتخاب کنید.</small></div><button type="button" class="naghme-playlist-btn is-primary" data-file-picker="iptv">انتخاب فایل</button></div><p class="naghme-playlist-footnote">فایل انتخاب‌شده در بخش فایل‌های واردشده تلویزیون ذخیره و قابل مدیریت خواهد بود.</p></div></section>';
 }
 function refreshPlaylistManager(){
  const section=document.getElementById('naghme-injected-playlist-section');
  if(section)section.outerHTML=getPlaylistHtml();
 }
-window.activateImportedPlaylist=function(name){
- const count=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).length;
+window.activateImportedPlaylist=function(fileId){
+ const count=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===fileId).length;
  if(!count){alert('کانال‌های این فایل پیدا نشدند. فایل را دوباره وارد کنید.');return}
- localStorage.setItem('naghme_active_imported_file',name);
+ localStorage.setItem('naghme_active_imported_file',fileId);
  IPTV.iranMode=false;IPTV.category='همه';IPTV.country='همه';IPTV.query='';
  const search=document.getElementById('iptvSearch');if(search)search.value='';
  IPTV.sig='';IPTV.chipSig='';renderIPTV();refreshPlaylistManager();
- alert('فایل «'+name+'» فعال شد؛ '+fa(count)+' کانال آن در تلویزیون نمایش داده می‌شود.');
+ alert('فهرست فایل فعال شد؛ '+fa(count)+' کانال آن در تلویزیون نمایش داده می‌شود.');
 };
-window.removeImportedPlaylistByName=async function(name){
- const keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).map(c=>c.key);
+window.removeImportedPlaylistById=async function(fileId){
+ const group=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===fileId);
+ const keys=group.map(c=>c.key),name=group[0]&&group[0].importedFile||'فایل واردشده';
  if(!keys.length)return;
  if(!confirm('فایل «'+name+'» و '+fa(keys.length)+' کانال آن حذف شود؟'))return;
- IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>c.importedFile!==name);
+ if(IPTV.current&&keys.includes(IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
+ IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))!==fileId);
  await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);
- if(localStorage.getItem('naghme_active_imported_file')===name)localStorage.removeItem('naghme_active_imported_file');
+ if(localStorage.getItem('naghme_active_imported_file')===fileId)localStorage.removeItem('naghme_active_imported_file');
  IPTV.favorites=IPTV.favorites.filter(k=>!keys.includes(k));await kvSet('iptvFav',IPTV.favorites);
  IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!keys.includes(c.key)));
  IPTV.sig='';IPTV.chipSig='';renderIPTV();refreshPlaylistManager();
 };
+document.addEventListener('click',function(e){
+ const button=e.target&&e.target.closest?e.target.closest('[data-import-action],[data-file-picker]'):null;if(!button)return;
+ if(button.dataset.filePicker==='iptv'){const input=document.getElementById('iptvFile');if(input){input.value='';input.click()}return}
+ const id=decodeURIComponent(button.dataset.fileId||'');
+ if(button.dataset.importAction==='activate')window.activateImportedPlaylist(id);
+ if(button.dataset.importAction==='remove')window.removeImportedPlaylistById(id);
+});
 window.addNewPlaylist=function(){
  const name=(document.getElementById('new-pl-name')?.value||'').trim();
  const url=(document.getElementById('new-pl-url')?.value||'').trim();
@@ -1825,17 +1822,17 @@ window.addNewPlaylist=function(){
  localStorage.setItem('naghme_playlists',JSON.stringify(lists));
  refreshPlaylistManager();
 };
-window.editPlaylist=function(id){
+window.editPlaylist=async function(id){
  const lists=getPlaylists(),item=lists.find(x=>Number(x.id)===Number(id));if(!item)return;
  const name=prompt('نام جدید فهرست:',item.name);if(name===null)return;
  const url=prompt('نشانی اینترنتی جدید فهرست:',item.url);if(url===null)return;
  const cleanName=name.trim(),cleanUrl=url.trim(),oldUrl=item.url;if(!cleanName||!cleanUrl){alert('نام و نشانی فهرست نمی‌توانند خالی باشند.');return}
  try{const parsed=new URL(cleanUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error()}catch{alert('نشانی اینترنتی معتبر نیست.');return}
  item.name=cleanName;item.url=cleanUrl;localStorage.setItem('naghme_playlists',JSON.stringify(lists));
- if(localStorage.getItem('naghme_active_playlist')===oldUrl)localStorage.setItem('naghme_active_playlist',cleanUrl);
+ if(localStorage.getItem('naghme_active_playlist')===oldUrl){localStorage.setItem('naghme_active_playlist',cleanUrl);await kvSet('iptvUrl',cleanUrl);IPTV.url=cleanUrl}
  refreshPlaylistManager();
 };
-window.deletePlaylist=function(id){
+window.deletePlaylist=async function(id){
  const lists=getPlaylists(),item=lists.find(x=>Number(x.id)===Number(id));if(!item)return;
  if(lists.length===1){alert('حداقل یک فهرست باید باقی بماند.');return}
  if(!confirm('فهرست «'+item.name+'» حذف شود؟'))return;
@@ -1843,15 +1840,18 @@ window.deletePlaylist=function(id){
  localStorage.setItem('naghme_playlists',JSON.stringify(remaining));
  if(localStorage.getItem('naghme_active_playlist')===item.url){
   localStorage.setItem('naghme_active_playlist',remaining[0].url);
+  localStorage.removeItem('naghme_active_imported_file');
+  await kvSet('iptvUrl',remaining[0].url);await kvSet('iptvDefaultEnabled',true);
   alert('فهرست فعال حذف شد؛ فهرست «'+remaining[0].name+'» جایگزین می‌شود.');window.location.reload();return;
  }
  refreshPlaylistManager();
 };
-window.setActivePlaylist=function(id){
+window.setActivePlaylist=async function(id){
  const target=getPlaylists().find(x=>Number(x.id)===Number(id));if(!target)return;
  if(!confirm('فهرست «'+target.name+'» فعال و کانال‌های آن بارگذاری شوند؟'))return;
  localStorage.setItem('naghme_active_playlist',target.url);
  localStorage.removeItem('naghme_active_imported_file');
+ await kvSet('iptvUrl',target.url);await kvSet('iptvDefaultEnabled',true);
  alert('فهرست انتخاب شد؛ صفحه برای بارگذاری کانال‌های جدید دوباره باز می‌شود.');
  window.location.reload();
 };
@@ -1888,44 +1888,4 @@ observer.observe(document.body, { childList: true, subtree: true });
 
 // ==========================================
 // ۴. لیست کشویی در صفحه تلویزیون
-// ==========================================
-function injectInlineSelector() {
-    if (document.getElementById('inline-playlist-selector')) return;
-    
-    // پیدا کردن نوار جستجو برای قرار دادن لیست زیر آن
-    var searchInput = document.querySelector('input[placeholder*="جستجو"]');
-    if (!searchInput) return;
-
-    var container = document.createElement('div');
-    container.style.cssText = 'padding: 10px 15px; display: flex; justify-content: center; width: 100%; box-sizing: border-box;';
-    
-    var lists = getPlaylists();
-    var activeUrl = localStorage.getItem('naghme_active_playlist') || lists[0].url;
-
-    var select = document.createElement('select');
-    select.id = 'inline-playlist-selector';
-    select.style.cssText = 'padding: 10px; border-radius: 8px; background: #16213e; color: white; border: 2px solid #4e9f3d; font-family: inherit; font-size: 14px; width: 90%; max-width: 500px; text-align: center; direction: rtl;';
-
-    lists.forEach(function(item) {
-        var option = document.createElement('option');
-        option.value = item.url;
-        option.text = '📡 ' + item.name;
-        if (item.url === activeUrl) option.selected = true;
-        select.appendChild(option);
-    });
-
-    select.onchange = function() {
-        localStorage.setItem('naghme_active_playlist', this.value);
-        alert("در حال بارگذاری کانال‌های جدید...");
-        window.location.reload();
-    };
-
-    container.appendChild(select);
-    // قرار دادن لیست درست زیر نوار جستجو
-    searchInput.parentNode.insertBefore(container, searchInput.nextSibling);
-}
-
-// اجرای تزریق لیست کشویی بعد از لود
-setInterval(injectInlineSelector, 2000); // هر ۲ ثانیه چک میکند تا اگر صفحه تلویزیون باز شد، لیست را اضافه کند
-
-// ==========================================
+// منوی کشویی قدیمی حذف شد؛ مدیریت فهرست‌ها فقط از پنل یکپارچه انجام می‌شود.
