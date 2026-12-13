@@ -1784,8 +1784,10 @@ function refreshPlaylistManager(){
  if(section)section.outerHTML=getPlaylistHtml();
 }
 window.activateImportedPlaylist=function(fileId){
- const count=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===fileId).length;
+ const nextChannels=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===fileId);
+ const count=nextChannels.length;
  if(!count){alert('کانال‌های این فایل پیدا نشدند. فایل را دوباره وارد کنید.');return}
+ if(IPTV.current&&!nextChannels.some(c=>c.key===IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
  localStorage.setItem('naghme_active_imported_file',fileId);
  IPTV.iranMode=false;IPTV.category='همه';IPTV.country='همه';IPTV.query='';
  const search=document.getElementById('iptvSearch');if(search)search.value='';
