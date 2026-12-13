@@ -1029,7 +1029,9 @@ async function toggleIPTVIranMode(){
 }
 function iptvFiltered(){
  const q=iptvNorm(IPTV.query).trim(),cat=IPTV.category,fav=cat==='موردعلاقه‌ها',all=cat==='همه'||fav,country=IPTV.country;
- const source=IPTV.iranMode?IPTV.iranChannels:IPTV.channels;
+ const selectedFile=localStorage.getItem('naghme_active_imported_file')||'';
+ const baseSource=IPTV.iranMode?IPTV.iranChannels:IPTV.channels;
+ const source=selectedFile?baseSource.filter(c=>c.importedFile===selectedFile):baseSource;
  return source.filter(c=>(all||c.groups.includes(cat))&&(!fav||IPTV.favorites.includes(c.key))&&(country==='همه'||iptvCountryLabels(c).includes(country))&&(!q||c.search.includes(q)))
 }
 function iptvRowHtml(c){
@@ -1073,7 +1075,7 @@ function renderIPTV(){   // سبک و بدون بازنویسی ویدئو؛ ف�
  syncIPTVIranButton();
  const m=$('#tvMsg'),txt=IPTV.loading?'در حال دریافت فهرست شبکه‌ها…':(IPTV.error||'');
  if(m.textContent!==txt)m.textContent=txt;m.hidden=!txt;m.classList.toggle('tverror',!!IPTV.error&&!IPTV.loading);
- const cs=IPTV.channels.length+'|'+IPTV.iranChannels.length+'|'+IPTV.loadedAt+'|'+IPTV.iranMode;if(cs!==IPTV.chipSig){IPTV.chipSig=cs;renderIPTVChips();IPTV.countrySig=cs;renderIPTVCountries()}else if(IPTV.countrySig!==cs){IPTV.countrySig=cs;renderIPTVCountries()}
+ const cs=IPTV.channels.length+'|'+IPTV.iranChannels.length+'|'+IPTV.loadedAt+'|'+IPTV.iranMode+'|'+(localStorage.getItem('naghme_active_imported_file')||'');if(cs!==IPTV.chipSig){IPTV.chipSig=cs;renderIPTVChips();IPTV.countrySig=cs;renderIPTVCountries()}else if(IPTV.countrySig!==cs){IPTV.countrySig=cs;renderIPTVCountries()}
  if(iptvSig()!==IPTV.sig)renderIPTVList(false);
  updateIPTVNow()}
 function buildIPTV(){
@@ -1119,7 +1121,7 @@ async function onIPTVFileSelected(e){
    await tx('kv','readwrite',store=>store.put(IPTV_IMPORTED.channels,'iptvImportedChannels'));
    IPTV.channels=mergeIPTVChannels(IPTV.channels);
    IPTV.error='';IPTV.category='همه';IPTV.sig='';IPTV.chipSig='';setIPTVStatus('');
-   renderIPTV();toast(fa(added)+' کانال از فایل «'+name+'» اضافه شد');
+   renderIPTV();refreshPlaylistManager();toast(fa(added)+' کانال از فایل «'+name+'» اضافه شد؛ اکنون می‌توانید آن را فعال کنید.');
   }else{
    if(!mediaExts.includes(ext)&&!['m3u8','m3u'].includes(ext))throw new Error('فهرست خالی یا نامعتبر است؛ فایل رسانه‌ای محلی نیز قابل تشخیص نیست.');
    const key='local-media|'+name+'|'+file.size+'|'+(file.lastModified||0);
@@ -1756,6 +1758,13 @@ function playlistEscape(value){
 function getPlaylistHtml(){
  const lists=getPlaylists();
  const activeUrl=localStorage.getItem('naghme_active_playlist')||'';
+ const activeImported=localStorage.getItem('naghme_active_imported_file')||'';
+ const importedFiles=[...new Set(IPTV_IMPORTED.channels.map(c=>c.importedFile).filter(Boolean))];
+ const importedHtml=importedFiles.map((name,index)=>{
+  const isActive=activeImported===name;
+  const count=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).length;
+  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'"><div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(name)+'</div><div class="naghme-playlist-url">فایل محلی • '+fa(count)+' کانال</div><div class="naghme-playlist-status">'+(isActive?'● فایل فعال':'○ فایل غیرفعال')+'</div></div><div class="naghme-playlist-actions">'+(!isActive?'<button type="button" class="naghme-playlist-btn is-primary" onclick="activateImportedPlaylist('+JSON.stringify(name).replace(/</g,'\\u003c')+')">فعال‌سازی</button>':'')+'<button type="button" class="naghme-playlist-btn is-danger" onclick="removeImportedPlaylistByName('+JSON.stringify(name).replace(/</g,'\\u003c')+')">حذف</button></div></article>';
+ }).join('');
  const listItemsHtml=lists.map(item=>{
   const isActive=item.url===activeUrl;
   return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'">'+
@@ -1770,7 +1779,7 @@ function getPlaylistHtml(){
  }).join('');
  return '<section id="naghme-injected-playlist-section" class="naghme-playlist-manager">'+
   '<div class="naghme-playlist-heading"><span class="naghme-playlist-heading-icon">▤</span><div><h3>مدیریت فهرست‌های پخش</h3><p>فهرست‌های اینترنتی و فایل‌های کانال را از این قسمت مدیریت کنید.</p></div></div>'+
-  '<div class="naghme-playlist-list">'+(listItemsHtml||'<p class="naghme-playlist-empty">هنوز فهرستی اضافه نشده است.</p>')+'</div>'+
+  '<div class="naghme-playlist-list">'+(listItemsHtml||'')+importedHtml+((!listItemsHtml&&!importedHtml)?'<p class="naghme-playlist-empty">هنوز فهرستی اضافه نشده است.</p>':'')+'</div>'+
   '<div class="naghme-playlist-add"><h4>افزودن فهرست اینترنتی</h4>'+
   '<label for="new-pl-name">نام دلخواه فهرست</label><input type="text" id="new-pl-name" placeholder="مثلاً: شبکه‌های فارسی" autocomplete="off">'+
   '<label for="new-pl-url">نشانی اینترنتی فهرست (M3U / M3U8)</label><input type="url" id="new-pl-url" dir="ltr" placeholder="https://example.com/playlist.m3u" autocomplete="url">'+
@@ -1783,6 +1792,26 @@ function refreshPlaylistManager(){
  const section=document.getElementById('naghme-injected-playlist-section');
  if(section)section.outerHTML=getPlaylistHtml();
 }
+window.activateImportedPlaylist=function(name){
+ const count=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).length;
+ if(!count){alert('کانال‌های این فایل پیدا نشدند. فایل را دوباره وارد کنید.');return}
+ localStorage.setItem('naghme_active_imported_file',name);
+ IPTV.iranMode=false;IPTV.category='همه';IPTV.country='همه';IPTV.query='';
+ const search=document.getElementById('iptvSearch');if(search)search.value='';
+ IPTV.sig='';IPTV.chipSig='';renderIPTV();refreshPlaylistManager();
+ alert('فایل «'+name+'» فعال شد؛ '+fa(count)+' کانال آن در تلویزیون نمایش داده می‌شود.');
+};
+window.removeImportedPlaylistByName=async function(name){
+ const keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===name).map(c=>c.key);
+ if(!keys.length)return;
+ if(!confirm('فایل «'+name+'» و '+fa(keys.length)+' کانال آن حذف شود؟'))return;
+ IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>c.importedFile!==name);
+ await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);
+ if(localStorage.getItem('naghme_active_imported_file')===name)localStorage.removeItem('naghme_active_imported_file');
+ IPTV.favorites=IPTV.favorites.filter(k=>!keys.includes(k));await kvSet('iptvFav',IPTV.favorites);
+ IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!keys.includes(c.key)));
+ IPTV.sig='';IPTV.chipSig='';renderIPTV();refreshPlaylistManager();
+};
 window.addNewPlaylist=function(){
  const name=(document.getElementById('new-pl-name')?.value||'').trim();
  const url=(document.getElementById('new-pl-url')?.value||'').trim();
