@@ -1806,10 +1806,10 @@ window.editPlaylist=function(id){
  const lists=getPlaylists(),item=lists.find(x=>Number(x.id)===Number(id));if(!item)return;
  const name=prompt('نام جدید فهرست:',item.name);if(name===null)return;
  const url=prompt('نشانی اینترنتی جدید فهرست:',item.url);if(url===null)return;
- const cleanName=name.trim(),cleanUrl=url.trim();if(!cleanName||!cleanUrl){alert('نام و نشانی فهرست نمی‌توانند خالی باشند.');return}
+ const cleanName=name.trim(),cleanUrl=url.trim(),oldUrl=item.url;if(!cleanName||!cleanUrl){alert('نام و نشانی فهرست نمی‌توانند خالی باشند.');return}
  try{const parsed=new URL(cleanUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error()}catch{alert('نشانی اینترنتی معتبر نیست.');return}
  item.name=cleanName;item.url=cleanUrl;localStorage.setItem('naghme_playlists',JSON.stringify(lists));
- if(localStorage.getItem('naghme_active_playlist')===String(item.url))localStorage.setItem('naghme_active_playlist',cleanUrl);
+ if(localStorage.getItem('naghme_active_playlist')===oldUrl)localStorage.setItem('naghme_active_playlist',cleanUrl);
  refreshPlaylistManager();
 };
 window.deletePlaylist=function(id){
@@ -1820,7 +1820,7 @@ window.deletePlaylist=function(id){
  localStorage.setItem('naghme_playlists',JSON.stringify(remaining));
  if(localStorage.getItem('naghme_active_playlist')===item.url){
   localStorage.setItem('naghme_active_playlist',remaining[0].url);
-  if(confirm('این فهرست فعال بود. فهرست «'+remaining[0].name+'» فعال شود و صفحه دوباره بارگذاری شود؟')){window.location.reload();return}
+  alert('فهرست فعال حذف شد؛ فهرست «'+remaining[0].name+'» جایگزین می‌شود.');window.location.reload();return;
  }
  refreshPlaylistManager();
 };
