@@ -1851,6 +1851,7 @@ window.setActivePlaylist=function(id){
  const target=getPlaylists().find(x=>Number(x.id)===Number(id));if(!target)return;
  if(!confirm('فهرست «'+target.name+'» فعال و کانال‌های آن بارگذاری شوند؟'))return;
  localStorage.setItem('naghme_active_playlist',target.url);
+ localStorage.removeItem('naghme_active_imported_file');
  alert('فهرست انتخاب شد؛ صفحه برای بارگذاری کانال‌های جدید دوباره باز می‌شود.');
  window.location.reload();
 };
