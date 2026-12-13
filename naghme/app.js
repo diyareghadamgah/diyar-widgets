@@ -27,7 +27,8 @@ const IPTV_GROUP_EN=Object.fromEntries(Object.entries(IPTV_GROUP_FA).map(([en,fa
 function iptvCategoryLabel(value){const v=String(value||'');if(v==='همه')return IPTV.lang==='en'?'All':'همه';if(v==='موردعلاقه‌ها')return IPTV.lang==='en'?'Favorites':'موردعلاقه‌ها';if(IPTV.lang==='en')return IPTV_GROUP_EN[v]||v;return IPTV_GROUP_FA[v]||v}
 function iptvGroupDisplay(value){return String(value||'سایر').split(';').map(x=>iptvCategoryLabel(x.trim())).join('; ')}
 function setIPTVLanguage(lang){IPTV.lang=lang==='en'?'en':'fa';kvSet('iptvLang',IPTV.lang);const b=$('#iptvLangToggle');if(b){b.textContent=IPTV.lang==='fa'?'EN':'فا';b.title=IPTV.lang==='fa'?'Switch IPTV categories to English':'تغییر دسته‌بندی‌های IPTV به فارسی';b.setAttribute('aria-label',b.title)}IPTV.chipSig='';IPTV.sig='';renderIPTV();}
-const IPTV_DEFAULT_URL=getActivePlaylistUrl();
+const IPTV_DEFAULT_URL='https://iptv-org.github.io/iptv/index.m3u';
+const IPTV_INITIAL_URL=getActivePlaylistUrl();
 // فهرست‌های کشوری iptv-org به‌صورت تنبل و فقط هنگام انتخاب کشور دریافت می‌شوند.
 const IPTV_COUNTRY_CODES='af dz am au al bh bb br bg kh ca cl cn co dk eg fi fr ge de gr hk hu is in id ir iq il it jp kw mo my mx mn ma nl nz no om pk ps pa pe ph pl pt qa ro ru sa rs sg sk ad ao ar aw at az bs bd by be bo ba bn bf cm cv cr hr cw cy cz cd do ec sv gq ee et fo fj gm gh gd gp gt gy ht hn'.split(' ');
 const IPTV_COUNTRY_BASE='https://iptv-org.github.io/iptv/countries/';
@@ -163,7 +164,7 @@ const iptvCountryCache=new Map();
 const iptvCountryAliases={IR:'ایران',US:'آمریکا',RU:'روسیه',SU:'شوروی',GB:'بریتانیا',UK:'بریتانیا',TR:'ترکیه',DE:'آلمان',CN:'چین',IN:'هند',BR:'برزیل',CA:'کانادا',AU:'استرالیا',FR:'فرانسه',IT:'ایتالیا',JP:'ژاپن',SA:'عربستان سعودی',AE:'امارات متحده عربی',EG:'مصر',IQ:'عراق',PK:'پاکستان',PS:'فلسطین',QA:'قطر',KW:'کویت',BH:'بحرین',OM:'عمان',NZ:'نیوزیلند',NL:'هلند',GR:'یونان',ES:'اسپانیا',PT:'پرتغال',PL:'لهستان',RO:'رومانی',RS:'صربستان',AL:'آلبانی',AM:'ارمنستان',GE:'گرجستان',DK:'دانمارک',FI:'فنلاند',IS:'ایسلند',NO:'نروژ',HU:'مجارستان',BG:'بلغارستان',CL:'شیلی',CO:'کلمبیا',MX:'مکزیک',MA:'مراکش',ID:'اندونزی',MY:'مالزی',PH:'فیلیپین',SG:'سنگاپور',HK:'هنگ‌کنگ'};
 function iptvCountryLabel(code){code=String(code||'').toUpperCase();return iptvCountryAliases[code]||iptvCountryName(code).fa||code}
 function iptvFlag(code){return [...String(code||'').toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('')}
-const IPTV={url:IPTV_DEFAULT_URL,iranUrl:getActivePlaylistUrl(),channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,query:'',filtered:[],shown:0,sig:'',chipSig:''};
+const IPTV={url:IPTV_INITIAL_URL,iranUrl:IPTV_COUNTRY_BASE+'ir.m3u',channels:[],iranChannels:[],loading:false,error:'',playError:'',loadedAt:0,active:'',current:null,category:'همه',country:'همه',lang:'fa',iranMode:false,iranPlaylistLoaded:false,countrySig:'',extraUrls:[],favorites:[],favLoaded:false,query:'',filtered:[],shown:0,sig:'',chipSig:''};
 window.IPTV=IPTV; // دسترسی امن پلیر بومی به فهرست کانال‌ها
 let iptvHls=null,iptvHlsLoader=null,iptvDash=null,iptvDashLoader=null,iptvAttached='',iptvToken=0,iptvLoadGeneration=0,iptvOn=false,iptvBuilt=false,iptvQT=0;
 let iptvScreenWakeLock=null,iptvWakeBound=false;
@@ -344,13 +345,14 @@ async function loadIPTV(force=false){
    }catch(error){
     proxyError=error;console.warn('IPTV proxy failed; retrying official source directly',error);
    }
-   // GitHub Pages serves the official M3U with CORS. Use it as a fallback
-   // so a broken/stale Worker can never silently reduce the main list to extras.
-   if(url===IPTV_DEFAULT_URL){
+   // If the proxy cannot serve a playlist (including country lists), try its original public URL.
+   // The canonical worldwide master is validated separately below; country lists are naturally smaller.
+   try{
     const text=await fetchTextWithTimeout(url);
     return {text,url};
+   }catch(directError){
+    throw new Error('دریافت فهرست از پراکسی و نشانی اصلی ناموفق بود. پراکسی: '+(proxyError?.message||'نامشخص')+'؛ منبع اصلی: '+(directError?.message||'نامشخص'));
    }
-   throw new Error('دریافت منبع فهرست ناموفق بود؛ ممکن است قالب پشتیبانی نشود، سرور پاسخ ندهد یا دسترسی محدود باشد. '+(proxyError&&proxyError.message?proxyError.message:''));
   };
   const urls=IPTV.url?[IPTV.url]:[];
   if(IPTV.url===IPTV_DEFAULT_URL){urls.push(IPTV.iranUrl);urls.push(IPTV_EV_URL);urls.push(IPTV_NEXA_URL)}
@@ -1743,17 +1745,7 @@ function getActivePlaylistUrl() {
     return 'https://iptv-org.github.io/iptv/index.m3u';
 }
 
-// تغییر موقت تابع fetch برای اعمال لیست فعال
-const originalFetch = window.fetch;
-window.fetch = function(url, options) {
-    if (typeof url === 'string' && url.includes('iptv-org.github.io')) {
-        var newUrl = getActivePlaylistUrl();
-        if (url !== newUrl && !url.includes(newUrl)) {
-            url = newUrl;
-        }
-    }
-    return originalFetch.apply(this, arguments);
-};
+// Playlist selection is applied by IPTV.url and iptvPlaylistProxyUrl; do not override global fetch.
 
 // ساخت رابط یکپارچه و کلاسیک مدیریت فهرست‌ها
 function playlistEscape(value){
