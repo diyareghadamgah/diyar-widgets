@@ -1691,3 +1691,14 @@ dialog.iptv-settings-dialog button.iptv-settings-row{display:flex;align-items:ce
 dialog.iptv-settings-dialog button.iptv-settings-row:focus{outline:2px solid var(--ac)!important;outline-offset:1px!important;background:var(--s1)!important;box-shadow:none!important;transform:none!important}
 dialog.iptv-settings-dialog button.iptv-settings-close{font-family:inherit;font-size:12px;font-weight:600;line-height:1.6;transform:none;box-shadow:none}
 @media(max-width:480px){dialog.iptv-settings-dialog button.iptv-settings-row{min-height:44px;gap:7px;padding:6px 8px}.iptv-settings-label{font-size:12.5px}.iptv-settings-glyph{flex-basis:26px;width:26px;height:26px}}
+
+
+/* Readable IPTV menu rows: title plus plain-language helper */
+dialog.iptv-settings-dialog button.iptv-settings-row{align-items:center;gap:9px;min-height:62px;padding:8px 10px}
+dialog.iptv-settings-dialog .iptv-settings-row>.iptv-settings-index{flex:0 0 25px;width:25px}
+dialog.iptv-settings-dialog .iptv-settings-row>.iptv-settings-glyph{flex:0 0 28px;width:28px}
+dialog.iptv-settings-dialog .iptv-settings-row>.iptv-settings-copy{display:flex;flex:1 1 auto;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;text-align:right}
+dialog.iptv-settings-dialog .iptv-settings-row .iptv-settings-label{display:block;width:100%;font-family:inherit;font-size:13px;font-weight:700;line-height:1.6;overflow-wrap:anywhere}
+dialog.iptv-settings-dialog .iptv-settings-row .iptv-settings-hint{display:block;width:100%;color:var(--mu);font-family:inherit;font-size:10.5px;font-weight:400;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
+dialog.iptv-settings-dialog .iptv-settings-row>.iptv-settings-arrow{flex:0 0 14px;align-self:center}
+@media(max-width:480px){dialog.iptv-settings-dialog button.iptv-settings-row{min-height:66px;gap:7px;padding:8px}.iptv-settings-row .iptv-settings-label{font-size:12.5px}.iptv-settings-row .iptv-settings-hint{font-size:10px}}
