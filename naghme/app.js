@@ -1035,7 +1035,7 @@ function iptvFiltered(){
  const q=iptvNorm(IPTV.query).trim(),cat=IPTV.category,fav=cat==='موردعلاقه‌ها',all=cat==='همه'||fav,country=IPTV.country;
  const selectedFile=localStorage.getItem('naghme_active_imported_file')||'';
  const baseSource=IPTV.iranMode?IPTV.iranChannels:IPTV.channels;
- const source=selectedFile?baseSource.filter(c=>c.importFileId===selectedFile):baseSource;
+ const source=selectedFile?IPTV_IMPORTED.channels.filter(c=>c.importFileId===selectedFile):baseSource;
  return source.filter(c=>(all||c.groups.includes(cat))&&(!fav||IPTV.favorites.includes(c.key))&&(country==='همه'||iptvCountryLabels(c).includes(country))&&(!q||c.search.includes(q)))
 }
 function iptvRowHtml(c){
@@ -1121,7 +1121,7 @@ async function onIPTVFileSelected(e){
    }
    const importFileId='file-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
    const map=new Map(IPTV_IMPORTED.channels.map(c=>[c.key,c]));
-   let added=0;for(const c of parsed){if(!map.has(c.key))added++;map.set(c.key,{...c,importedFile:name,importFileId})}
+   let added=0;for(const c of parsed){const importedKey='imported|'+importFileId+'|'+c.key;if(!map.has(importedKey))added++;map.set(importedKey,{...c,key:importedKey,sourceKey:c.key,importedFile:name,importFileId})}
    IPTV_IMPORTED.channels=[...map.values()];
    await tx('kv','readwrite',store=>store.put(IPTV_IMPORTED.channels,'iptvImportedChannels'));
    IPTV.channels=mergeIPTVChannels(IPTV.channels);
