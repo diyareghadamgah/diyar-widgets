@@ -332,7 +332,7 @@ async function loadIPTV(force=false){
     if(!response.ok){const detail=(await response.text()).slice(0,240).trim();throw new Error('HTTP '+response.status+(detail?' — '+detail:''))}
     return await response.text();
    }catch(e){
-    if(controller.signal.aborted)throw new Error('مهلت دریافت فهرست پس از ۲۰ ثانیه تمام شد.');
+    if(controller.signal.aborted)throw new Error('مهلت دریافت فهرست پس از ۶۰ ثانیه تمام شد.');
     throw e;
    }finally{clearTimeout(timer)}
   };
@@ -652,7 +652,7 @@ function showTemporaryIPTVReport(results){
   ['🔄 بازگشت به انتخاب آدرس یا فایل',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل فهرست از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')]
  ];
  for(const x of results){
-  const label=x.status==='active'?'🟢 فعال':x.status==='empty'?'🟡 خالی':'🔴 ناموفق';
+  const label=x.status==='active'?'🟢 دریافت موفق':x.status==='empty'?'🟡 فهرست خالی':'🔴 دریافت ناموفق';
   actions.push([label+' | '+fa(x.count)+' کانال | '+(x.url.length>58?x.url.slice(0,55)+'…':x.url),()=>{const detail=x.url+'\\nتعداد کانال: '+x.count+'\\nزمان پاسخ: '+x.ms+' ms'+(x.error?'\\nخطا: '+x.error:'');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(detail).then(()=>toast('جزئیات کپی شد.')).catch(()=>toast(detail));else toast(detail)}]);
  }
  sheet('نتیجه آزمایش موقت IPTV',actions,'🟢 فعال: '+fa(active)+'  •  🟡 خالی: '+fa(empty)+'  •  🔴 ناموفق: '+fa(failed)+'\\n\\nاین آزمایش موقت است؛ هیچ آدرس، فایل یا کانالی به منابع نغمه اضافه و ذخیره نمی‌شود. نتیجه فقط دریافت فهرست و استخراج کانال‌هاست، نه تضمین پخش زنده.');
@@ -684,7 +684,7 @@ async function testIPTVSourceHealth(){
  await Promise.all(workers);
  const results=IPTV.sourceHealthResults;
  const active=results.filter(x=>x.status==='active').length,empty=results.filter(x=>x.status==='empty').length,failed=results.filter(x=>x.status==='failed').length;
- const report=results.map((x,i)=>(i+1)+'. '+(x.status==='active'?'فعال':x.status==='empty'?'خالی':'ناموفق')+' | '+x.count+' کانال | '+x.ms+'ms | '+x.url+(x.error?' | '+x.error:'')).join('\n');
+ const report='این گزارش فقط دسترسی به نشانی و ساختار فهرست را می‌سنجد و سالم‌بودن پخش زندهٔ تک‌تک شبکه‌ها را تضمین نمی‌کند.\n\n'+results.map((x,i)=>(i+1)+'. '+(x.status==='active'?'دریافت موفق':x.status==='empty'?'فهرست خالی':'دریافت ناموفق')+' | '+x.count+' کانال | '+x.ms+'ms | '+x.url+(x.error?' | '+x.error:'')).join('\n');
  const actions=[
   ['📋 کپی گزارش کامل آزمایش ('+fa(results.length)+' منبع)',()=>{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(report).then(()=>toast('گزارش آزمایش کپی شد.')).catch(()=>toast('کپی گزارش در این دستگاه در دسترس نیست.'));else toast('کپی گزارش در این دستگاه در دسترس نیست.')}],
   ['🔄 آزمایش دوباره همهٔ منابع',()=>testIPTVSourceHealth()]
