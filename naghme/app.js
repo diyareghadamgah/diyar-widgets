@@ -340,10 +340,12 @@ async function loadIPTV(force=false){
    const proxyUrl=iptvPlaylistProxyUrl(url);let proxyError=null;
    try{
     const text=await fetchTextWithTimeout(proxyUrl);
-    if(url!==IPTV_DEFAULT_URL||parseM3U(text,url).length>=1000)return {text,url};
-    console.warn('IPTV proxy returned a short main playlist; retrying official source directly');
+    const parsedCount=parseM3U(text,url).length;
+    const isHlsManifest=/^#EXTM3U\\b/i.test(String(text||'').trimStart())&&/#EXT-X-(?:STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE|PLAYLIST-TYPE)/i.test(text);
+    if((url!==IPTV_DEFAULT_URL&&parsedCount>0)||(url!==IPTV_DEFAULT_URL&&isHlsManifest)||(url===IPTV_DEFAULT_URL&&parsedCount>=1000))return {text,url};
+    throw new Error(parsedCount?'فهرست اصلی جهانی ناقص است؛ '+fa(parsedCount)+' شبکه دریافت شد.':'پاسخ پراکسی فهرست معتبر M3U نبود.');
    }catch(error){
-    proxyError=error;console.warn('IPTV proxy failed; retrying official source directly',error);
+    proxyError=error;console.warn('IPTV proxy failed or returned an invalid playlist; retrying original source directly',error);
    }
    // If the proxy cannot serve a playlist (including country lists), try its original public URL.
    // The canonical worldwide master is validated separately below; country lists are naturally smaller.
