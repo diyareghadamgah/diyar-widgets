@@ -2,7 +2,7 @@
    Increase VERSION when publishing a later web release.
 */
 'use strict';
-const VERSION = 'naghme-v3.1.0-iptv-classic-settings-v2-readable-menu-playlist-manager-v2-active-playlist-fix-imported-file-activation-imported-file-activation-v2-unified-playlist-settings-final-settings-audit';;;
+const VERSION = 'naghme-v3.1.0-iptv-classic-settings-v2-readable-menu-playlist-manager-v2-active-playlist-fix-imported-file-activation-imported-file-activation-v2-unified-playlist-settings-final-settings-audit-health-report-clarity';;;
 const SHELL = [
   './','index.html','style.css','app.js','tags.js','platform.js','folder-shortcuts.js','hls.min.js',
   'manifest.json','icon-192.png','icon-512.png','icon-maskable-512.png','favicon.png',
