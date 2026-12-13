@@ -702,7 +702,6 @@ async function manageIPTVPlaylist(){
   ['بررسی سلامت منابع IPTV ('+fa(IPTV_COMMUNITY_SOURCES.length)+' منبع مکمل)',()=>testIPTVSourceHealth()],
   ['دریافت شبکه‌های مکمل (اختیاری)',()=>loadIPTVCommunitySources().then(n=>toast(fa(n)+' شبکه از منابع مکمل دریافت شد.')).catch(e=>toast('بارگذاری منابع مکمل ناموفق بود.'))],
   ['آزمایش موقت نشانی یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['آزمایش نشانی‌های دلخواه',()=>testTemporaryIPTVSources('url')],['آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'نشانی و فایل فقط برای آزمایش خوانده می‌شوند و در فهرست نغمه ذخیره نمی‌شوند.')],
-  ['مدیریت فهرست‌های پخش (آدرس و فایل)',()=>manageIPTVPlaylists()],
   [(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   [(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
   ['افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
@@ -1738,16 +1737,20 @@ document.addEventListener('keydown', function(event) {
 // ==========================================
 
 function getPlaylists() {
-    let lists = localStorage.getItem('naghme_playlists');
-    if (!lists) {
-        let defaultList = [{ id: 1, name: "پیش‌فرض (IPTV-org)", url: "https://iptv-org.github.io/iptv/index.m3u" }];
-        localStorage.setItem('naghme_playlists', JSON.stringify(defaultList));
-        localStorage.setItem('naghme_active_playlist', defaultList[0].url);
-        return defaultList;
-    }
-    return JSON.parse(lists);
+ let lists=[];
+ try{const raw=localStorage.getItem('naghme_playlists');lists=raw?JSON.parse(raw):[]}catch(e){console.warn('Invalid saved IPTV playlists',e)}
+ if(!Array.isArray(lists))lists=[];
+ lists=lists.filter(x=>x&&Number.isFinite(Number(x.id))&&typeof x.name==='string'&&typeof x.url==='string'&&/^https?:\/\//i.test(x.url));
+ if(!lists.length)lists=[{id:1,name:'پیش‌فرض (IPTV-org)',url:IPTV_DEFAULT_URL}];
+ const active=IPTV.url||localStorage.getItem('naghme_active_playlist')||'';
+ if(active&&!lists.some(x=>x.url===active)){
+  const id=lists.reduce((m,x)=>Math.max(m,Number(x.id)||0),0)+1;
+  lists.push({id,name:'فهرست فعال',url:active});
+ }
+ try{localStorage.setItem('naghme_playlists',JSON.stringify(lists))}catch(e){console.warn('Save IPTV playlists',e)}
+ if(!localStorage.getItem('naghme_active_playlist')&&active)localStorage.setItem('naghme_active_playlist',active);
+ return lists;
 }
-
 function getActivePlaylistUrl() {
     var active = localStorage.getItem('naghme_active_playlist');
     if (active && active.trim() !== '') return active;
