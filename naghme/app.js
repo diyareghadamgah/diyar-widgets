@@ -1755,73 +1755,81 @@ window.fetch = function(url, options) {
     return originalFetch.apply(this, arguments);
 };
 
-// ساخت HTML بخش مدیریت لیست‌ها
-function getPlaylistHtml() {
-    const lists = getPlaylists();
-    const activeUrl = localStorage.getItem('naghme_active_playlist') || '';
-    
-    let listItemsHtml = '';
-    lists.forEach(function(item) {
-        let isActive = (item.url === activeUrl);
-        let borderStyle = isActive ? '2px solid #4e9f3d' : '1px solid #333';
-        let activeBadge = isActive ? '<span style="color: #4e9f3d; font-size: 12px; margin-right: 10px;">(فعال ✅)</span>' : '';
-
-        listItemsHtml += '<div style="border: ' + borderStyle + '; padding: 10px; margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; background: #0f3460;">' +
-            '<div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%;">' +
-                '<strong style="color: white;">' + item.name + '</strong> ' + activeBadge + '<br>' +
-                '<small style="color: #aaa;">' + item.url + '</small>' +
-            '</div>' +
-            '<div style="display: flex; gap: 5px;">' +
-                (!isActive ? '<button onclick="setActivePlaylist(' + item.id + ')" style="background: #4e9f3d; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer;">فعال</button>' : '') +
-                '<button onclick="deletePlaylist(' + item.id + ')" style="background: #e94560; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer;">حذف</button>' +
-            '</div>' +
-        '</div>';
-    });
-
-    return `
-    <div id="naghme-injected-playlist-section" style="margin-top: 20px; padding-top: 20px; border-top: 2px dashed #444;">
-        <h3 style="color: #ffd700; margin-bottom: 15px;">📺 مدیریت لیست‌های پخش</h3>
-        <div style="margin-bottom: 15px;">${listItemsHtml}</div>
-        
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <input type="text" id="new-pl-name" placeholder="نام لیست" style="flex: 1; padding: 10px; border-radius: 5px; border: 1px solid #444; background: #0f3460; color: white;">
-            <input type="text" id="new-pl-url" placeholder="آدرس M3U" style="flex: 2; padding: 10px; border-radius: 5px; border: 1px solid #444; background: #0f3460; color: white;">
-            <button onclick="addNewPlaylist()" style="background: #4e9f3d; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer;">➕ افزودن</button>
-        </div>
-    </div>
-    `;
+// ساخت رابط یکپارچه و کلاسیک مدیریت فهرست‌ها
+function playlistEscape(value){
+ return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
-
-window.addNewPlaylist = function() {
-    const name = document.getElementById('new-pl-name').value.trim();
-    const url = document.getElementById('new-pl-url').value.trim();
-    if (!name || !url) { alert("نام و آدرس را وارد کنید."); return; }
-
-    let lists = getPlaylists();
-    let newId = lists.length > 0 ? Math.max(...lists.map(l => l.id)) + 1 : 1;
-    lists.push({ id: newId, name: name, url: url });
-    localStorage.setItem('naghme_playlists', JSON.stringify(lists));
-    
-    // بازسازی بخش تزریق شده بدون بستن منو
-    document.getElementById('naghme-injected-playlist-section').outerHTML = getPlaylistHtml();
-    alert("لیست اضافه شد.");
+function getPlaylistHtml(){
+ const lists=getPlaylists();
+ const activeUrl=localStorage.getItem('naghme_active_playlist')||'';
+ const listItemsHtml=lists.map(item=>{
+  const isActive=item.url===activeUrl;
+  return '<article class="naghme-playlist-card'+(isActive?' is-active':'')+'">'+
+   '<div class="naghme-playlist-info"><div class="naghme-playlist-name">'+playlistEscape(item.name)+'</div>'+
+   '<div class="naghme-playlist-url" dir="ltr">'+playlistEscape(item.url)+'</div>'+
+   '<div class="naghme-playlist-status">'+(isActive?'● فهرست فعال':'○ فهرست غیرفعال')+'</div></div>'+
+   '<div class="naghme-playlist-actions">'+
+   (!isActive?'<button type="button" class="naghme-playlist-btn is-primary" onclick="setActivePlaylist('+Number(item.id)+')">فعال‌سازی</button>':'')+
+   '<button type="button" class="naghme-playlist-btn" onclick="editPlaylist('+Number(item.id)+')">ویرایش</button>'+
+   '<button type="button" class="naghme-playlist-btn is-danger" onclick="deletePlaylist('+Number(item.id)+')">حذف</button>'+
+   '</div></article>';
+ }).join('');
+ return '<section id="naghme-injected-playlist-section" class="naghme-playlist-manager">'+
+  '<div class="naghme-playlist-heading"><span class="naghme-playlist-heading-icon">▤</span><div><h3>مدیریت فهرست‌های پخش</h3><p>فهرست‌های اینترنتی و فایل‌های کانال را از این قسمت مدیریت کنید.</p></div></div>'+
+  '<div class="naghme-playlist-list">'+(listItemsHtml||'<p class="naghme-playlist-empty">هنوز فهرستی اضافه نشده است.</p>')+'</div>'+
+  '<div class="naghme-playlist-add"><h4>افزودن فهرست اینترنتی</h4>'+
+  '<label for="new-pl-name">نام دلخواه فهرست</label><input type="text" id="new-pl-name" placeholder="مثلاً: شبکه‌های فارسی" autocomplete="off">'+
+  '<label for="new-pl-url">نشانی اینترنتی فهرست (M3U / M3U8)</label><input type="url" id="new-pl-url" dir="ltr" placeholder="https://example.com/playlist.m3u" autocomplete="url">'+
+  '<button type="button" class="naghme-playlist-submit" onclick="addNewPlaylist()">＋ افزودن فهرست اینترنتی</button>'+
+  '<div class="naghme-playlist-file"><div><strong>افزودن فایل از گوشی</strong><small>فایل فهرست M3U یا M3U8 را از حافظه انتخاب کنید.</small></div><button type="button" class="naghme-playlist-btn is-primary" onclick="document.getElementById(\'iptvFile\').click()">انتخاب فایل</button></div>'+
+  '<p class="naghme-playlist-footnote">فایل انتخاب‌شده در بخش فایل‌های واردشده تلویزیون ذخیره و قابل مدیریت خواهد بود.</p></div>'+
+ '</section>';
+}
+function refreshPlaylistManager(){
+ const section=document.getElementById('naghme-injected-playlist-section');
+ if(section)section.outerHTML=getPlaylistHtml();
+}
+window.addNewPlaylist=function(){
+ const name=(document.getElementById('new-pl-name')?.value||'').trim();
+ const url=(document.getElementById('new-pl-url')?.value||'').trim();
+ if(!name||!url){alert('لطفاً نام فهرست و نشانی اینترنتی آن را وارد کنید.');return}
+ let parsed;try{parsed=new URL(url)}catch{alert('نشانی واردشده معتبر نیست. لطفاً آدرس کامل را با https:// یا http:// وارد کنید.');return}
+ if(!['http:','https:'].includes(parsed.protocol)){alert('فقط نشانی‌های اینترنتی HTTP و HTTPS پذیرفته می‌شوند.');return}
+ const lists=getPlaylists();
+ if(lists.some(item=>item.url===url)){alert('این نشانی قبلاً به فهرست‌ها اضافه شده است.');return}
+ const newId=lists.length?Math.max(...lists.map(item=>Number(item.id)||0))+1:1;
+ lists.push({id:newId,name,url});
+ localStorage.setItem('naghme_playlists',JSON.stringify(lists));
+ refreshPlaylistManager();
 };
-
-window.deletePlaylist = function(id) {
-    if (!confirm("حذف شود؟")) return;
-    let lists = getPlaylists().filter(l => l.id !== id);
-    localStorage.setItem('naghme_playlists', JSON.stringify(lists));
-    document.getElementById('naghme-injected-playlist-section').outerHTML = getPlaylistHtml();
+window.editPlaylist=function(id){
+ const lists=getPlaylists(),item=lists.find(x=>Number(x.id)===Number(id));if(!item)return;
+ const name=prompt('نام جدید فهرست:',item.name);if(name===null)return;
+ const url=prompt('نشانی اینترنتی جدید فهرست:',item.url);if(url===null)return;
+ const cleanName=name.trim(),cleanUrl=url.trim();if(!cleanName||!cleanUrl){alert('نام و نشانی فهرست نمی‌توانند خالی باشند.');return}
+ try{const parsed=new URL(cleanUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error()}catch{alert('نشانی اینترنتی معتبر نیست.');return}
+ item.name=cleanName;item.url=cleanUrl;localStorage.setItem('naghme_playlists',JSON.stringify(lists));
+ if(localStorage.getItem('naghme_active_playlist')===String(item.url))localStorage.setItem('naghme_active_playlist',cleanUrl);
+ refreshPlaylistManager();
 };
-
-window.setActivePlaylist = function(id) {
-    let lists = getPlaylists();
-    let target = lists.find(l => l.id === id);
-    if (target) {
-        localStorage.setItem('naghme_active_playlist', target.url);
-        alert("لیست فعال شد. صفحه مجدداً بارگذاری می‌شود.");
-        window.location.reload();
-    }
+window.deletePlaylist=function(id){
+ const lists=getPlaylists(),item=lists.find(x=>Number(x.id)===Number(id));if(!item)return;
+ if(lists.length===1){alert('حداقل یک فهرست باید باقی بماند.');return}
+ if(!confirm('فهرست «'+item.name+'» حذف شود؟'))return;
+ const remaining=lists.filter(x=>Number(x.id)!==Number(id));
+ localStorage.setItem('naghme_playlists',JSON.stringify(remaining));
+ if(localStorage.getItem('naghme_active_playlist')===item.url){
+  localStorage.setItem('naghme_active_playlist',remaining[0].url);
+  if(confirm('این فهرست فعال بود. فهرست «'+remaining[0].name+'» فعال شود و صفحه دوباره بارگذاری شود؟')){window.location.reload();return}
+ }
+ refreshPlaylistManager();
+};
+window.setActivePlaylist=function(id){
+ const target=getPlaylists().find(x=>Number(x.id)===Number(id));if(!target)return;
+ if(!confirm('فهرست «'+target.name+'» فعال و کانال‌های آن بارگذاری شوند؟'))return;
+ localStorage.setItem('naghme_active_playlist',target.url);
+ alert('فهرست انتخاب شد؛ صفحه برای بارگذاری کانال‌های جدید دوباره باز می‌شود.');
+ window.location.reload();
 };
 
 // ==========================================
