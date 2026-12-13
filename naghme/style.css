@@ -1702,3 +1702,40 @@ dialog.iptv-settings-dialog .iptv-settings-row .iptv-settings-label{display:bloc
 dialog.iptv-settings-dialog .iptv-settings-row .iptv-settings-hint{display:block;width:100%;color:var(--mu);font-family:inherit;font-size:10.5px;font-weight:400;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
 dialog.iptv-settings-dialog .iptv-settings-row>.iptv-settings-arrow{flex:0 0 14px;align-self:center}
 @media(max-width:480px){dialog.iptv-settings-dialog button.iptv-settings-row{min-height:66px;gap:7px;padding:8px}.iptv-settings-row .iptv-settings-label{font-size:12.5px}.iptv-settings-row .iptv-settings-hint{font-size:10px}}
+
+
+/* Unified classic playlist manager */
+.naghme-playlist-manager{margin:18px 0 0;padding:16px 0 4px;border-top:1px solid var(--s2);color:var(--tx);font-family:inherit;direction:rtl}
+.naghme-playlist-heading{display:flex;align-items:center;gap:11px;margin:0 0 14px}
+.naghme-playlist-heading-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--s2);border-radius:6px;color:var(--ac2);font-size:20px}
+.naghme-playlist-heading h3{margin:0;color:var(--ac2);font:700 15px/1.7 inherit}
+.naghme-playlist-heading p{margin:2px 0 0;color:var(--mu);font-size:11px;line-height:1.8}
+.naghme-playlist-list{display:grid;gap:8px;margin-bottom:16px}
+.naghme-playlist-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--s2);border-radius:7px;background:var(--bg);min-width:0}
+.naghme-playlist-card.is-active{border-color:var(--ac);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 28%,transparent)}
+.naghme-playlist-info{flex:1;min-width:0}
+.naghme-playlist-name{font-size:13px;font-weight:700;line-height:1.7;overflow-wrap:anywhere}
+.naghme-playlist-url{margin-top:3px;color:var(--mu);font-size:10px;line-height:1.7;overflow-wrap:anywhere;word-break:break-all}
+.naghme-playlist-status{margin-top:4px;color:var(--mu);font-size:10px}
+.naghme-playlist-card.is-active .naghme-playlist-status{color:var(--ac2);font-weight:700}
+.naghme-playlist-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:5px;flex:0 0 auto}
+.naghme-playlist-btn,.naghme-playlist-submit{min-height:34px;padding:6px 10px;border:1px solid var(--s2);border-radius:5px;background:var(--bg);color:var(--tx);font:600 11px/1.5 inherit;cursor:pointer}
+.naghme-playlist-btn.is-primary,.naghme-playlist-submit{border-color:var(--ac);background:var(--ac);color:#07150e}
+.naghme-playlist-btn.is-danger{border-color:#a44a4a;color:#e58d8d}
+.naghme-playlist-add{padding:13px;border:1px solid var(--s2);border-radius:7px;background:var(--bg)}
+.naghme-playlist-add h4{margin:0 0 12px;color:var(--ac2);font-size:13px;font-weight:700}
+.naghme-playlist-add label{display:block;margin:10px 0 5px;color:var(--mu);font-size:11px}
+.naghme-playlist-add input{display:block;width:100%;min-height:42px;box-sizing:border-box;padding:9px 11px;border:1px solid var(--s2);border-radius:5px;background:var(--panel,var(--bg));color:var(--tx);font:12px/1.6 inherit}
+.naghme-playlist-add input::placeholder{color:var(--mu);opacity:.8}
+.naghme-playlist-submit{width:100%;min-height:42px;margin-top:12px;font-size:12px}
+.naghme-playlist-file{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:12px;border-top:1px solid var(--s2)}
+.naghme-playlist-file strong,.naghme-playlist-file small{display:block}
+.naghme-playlist-file strong{font-size:12px}
+.naghme-playlist-file small,.naghme-playlist-footnote{margin-top:3px;color:var(--mu);font-size:10px;line-height:1.8}
+.naghme-playlist-empty{padding:12px;border:1px dashed var(--s2);border-radius:6px;color:var(--mu);font-size:12px;text-align:center}
+#naghme-settings-modal{background:var(--bg)!important;color:var(--tx)!important;font-family:inherit!important}
+#naghme-settings-modal>div:first-child{border-color:var(--s2)!important}
+#naghme-settings-modal>div:first-child h2{color:var(--ac2)!important;font-family:inherit!important;font-size:16px!important}
+#naghme-settings-modal>div:first-child button{background:var(--bg)!important;color:var(--tx)!important;border:1px solid var(--s2)!important;font-family:inherit!important;font-size:12px!important}
+#naghme-settings-modal>div:nth-child(2){background:transparent!important;padding:0!important}
+@media(max-width:480px){.naghme-playlist-card{align-items:flex-start;flex-direction:column}.naghme-playlist-actions{width:100%}.naghme-playlist-btn{flex:1}.naghme-playlist-file{align-items:flex-start;flex-direction:column}.naghme-playlist-file .naghme-playlist-btn{width:100%}.naghme-playlist-add{padding:10px}}
