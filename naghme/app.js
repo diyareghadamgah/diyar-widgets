@@ -498,6 +498,7 @@ async function removeIPTVImportedItem(key){
  const channel=IPTV_IMPORTED.channels.find(c=>c.key===key);
  if(!local&&!channel)return toast('فایل واردشده پیدا نشد.');
  const fileName=local?local.name:channel.importedFile;
+ const fileId=channel&&(channel.importFileId||('legacy-'+encodeURIComponent(channel.importedFile)));
  if(local){
   if(!confirm('فایل «'+local.name+'» از فهرست نغمه حذف شود؟'))return;
   if(IPTV.current&&IPTV.current.key===key){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
@@ -510,11 +511,12 @@ async function removeIPTVImportedItem(key){
   IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('فایل M3U8 حذف شد.');return;
  }
  if(!fileName)return toast('نام فایل واردشده مشخص نیست.');
- const keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===fileName).map(c=>c.key);
+ const keys=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===fileId).map(c=>c.key);
  if(!confirm('فایل «'+fileName+'» و '+fa(keys.length)+' شبکهٔ آن از فهرست حذف شوند؟'))return;
  if(IPTV.current&&keys.includes(IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
  const removed=new Set(keys);
- IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>c.importedFile!==fileName);
+ IPTV_IMPORTED.channels=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))!==fileId);
+ if(localStorage.getItem('naghme_active_imported_file')===fileId)localStorage.removeItem('naghme_active_imported_file');
  IPTV.favorites=IPTV.favorites.filter(k=>!removed.has(k));
  await kvSet('iptvImportedChannels',IPTV_IMPORTED.channels);await kvSet('iptvFav',IPTV.favorites);
  IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!removed.has(c.key)));
@@ -522,8 +524,8 @@ async function removeIPTVImportedItem(key){
 }
 async function manageImportedIPTVFiles(){
  await restoreImportedIPTV();
- const groups=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>[c.importedFile,{name:c.importedFile,keys:[]}])).values()];
- for(const g of groups)g.keys=IPTV_IMPORTED.channels.filter(c=>c.importedFile===g.name).map(c=>c.key);
+ const groups=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>{const id=c.importFileId||('legacy-'+encodeURIComponent(c.importedFile));return [id,{id,name:c.importedFile,keys:[]}]})).values()];
+ for(const g of groups)g.keys=IPTV_IMPORTED.channels.filter(c=>(c.importFileId||('legacy-'+encodeURIComponent(c.importedFile)))===g.id).map(c=>c.key);
  const locals=IPTV_IMPORTED.localFiles.map(x=>({name:x.name||'رسانهٔ محلی',keys:[x.key],local:true}));
  const files=[...groups,...locals];
  const actions=[
@@ -707,7 +709,7 @@ async function manageIPTVPlaylist(){
   ['افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['مدیریت شبکه‌های دستی ('+fa(directCount)+')',()=>manageDirectIPTVChannels()]
  ];
- sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+(IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال')+'\nفایل‌های واردشده: '+fa(IPTV_IMPORTED.channels.filter(c=>c.importedFile).length+IPTV_IMPORTED.localFiles.length)+' • شبکه‌های دستی: '+fa(directCount)+'\n\nبرای افزودن یا تغییر نشانی اینترنتی و انتخاب فایل M3U/M3U8، وارد «مدیریت فهرست‌های پخش» شوید.');
+ sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+(IPTV.url===IPTV_DEFAULT_URL?'فهرست پیش‌فرض نغمه':IPTV.url||'فهرست اینترنتی غیرفعال')+'\nفایل‌های واردشده: '+fa(IPTV_IMPORTED.channels.filter(c=>c.importedFile).length+IPTV_IMPORTED.localFiles.length)+' • شبکه‌های دستی: '+fa(directCount)+'\n\nمدیریت نشانی‌های اینترنتی و فایل‌های فهرست در همین پنجره نمایش داده می‌شود.');
 }
 // مدیر قدیمی جداگانه حذف شد؛ مدیریت فهرست‌ها از پنل یکپارچه انجام می‌شود.
 
