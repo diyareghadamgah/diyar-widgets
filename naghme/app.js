@@ -1313,7 +1313,7 @@ let vsT;function render(){const t=S.view.t,c=cur();freeURLs(new Set(c&&c.cid?['c
  if(t!=='scan'){clearTimeout(vsT);vsT=setTimeout(()=>kvSet('view',{v:S.view,filter:S.filter,sort:S.sort}),300)}}
 /* ---------- Dialogs & helpers ---------- */
 const dlg=$('#dlg');
-const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg._t=Date.now();const tvMenu=t==='تنظیمات تلویزیون'||t==='مدیریت فهرست‌های پخش';dlg.classList.toggle('iptv-settings-dialog',tvMenu);const sections=t==='تنظیمات تلویزیون'?{0:'وضعیت و آزمایش',3:'مدیریت فهرست‌های پخش',4:'منابع جهانی',6:'شبکه‌های دستی'}:{};const glyphs=['◉','⇄','⌕','▤','◎','▦','＋','☷','×'];let rows='';b.forEach((x,i)=>{if(tvMenu&&sections[i])rows+='<div class="iptv-settings-group">'+esc(sections[i])+'</div>';const label=String(x[0]);const hints=t==='تنظیمات تلویزیون'?['بررسی کنید منابع اینترنتی و فهرست‌های مکمل در دسترس هستند.','دریافت شبکه‌های بیشتر از منابع مکمل؛ این کار اختیاری است.','پیش از ذخیره، یک نشانی اینترنتی یا فایل فهرست را آزمایش کنید.','افزودن، تغییر، انتخاب یا حذف فهرست اینترنتی و فایل‌های کانال.','فعال یا غیرفعال‌کردن فهرست جهانی EVIPTV.','افزودن یا برداشتن دسته‌های جهانی ورزش، فیلم و خبر.','ثبت یک شبکه با نشانی مستقیم پخش.','دیدن، ویرایش یا حذف شبکه‌هایی که خودتان اضافه کرده‌اید.']:t==='مدیریت فهرست‌های پخش'?['ثبت یا تغییر نشانی اینترنتی فهرست کانال‌ها؛ مانند پیوند M3U یا M3U8.','انتخاب فایل فهرست کانال از حافظه گوشی.','جایگزین‌کردن فهرست فعلی با فهرست اصلی نغمه؛ فایل‌ها و شبکه‌های دستی پاک نمی‌شوند.','توقف استفاده از نشانی اینترنتی فعلی، بدون حذف فایل‌های واردشده.']:[];const hint=hints[i]||'';rows+='<button data-k="'+i+'" class="iptv-settings-row"><span class="iptv-settings-index">'+fa(i+1)+'</span><span class="iptv-settings-glyph">'+glyphs[i%glyphs.length]+'</span><span class="iptv-settings-copy"><span class="iptv-settings-label">'+esc(label)+'</span>'+(hint?'<small class="iptv-settings-hint">'+esc(hint)+'</small>':'')+'</span><span class="iptv-settings-arrow">‹</span></button>'});dlg.innerHTML='<div class="iptv-settings-heading"><span class="iptv-settings-symbol">'+(t==='تنظیمات تلویزیون'?'TV':'≡')+'</span><div><h3>'+esc(t)+'</h3><small>مدیریت تلویزیون اینترنتی نغمه</small></div></div>'+(body?'<p class="d iptv-settings-summary">'+esc(body)+'</p>':'')+(tvMenu?'<div class="iptv-settings-list">'+rows+'</div>':rows)+'<button data-k="x" class="ghost iptv-settings-close">بستن</button>';dlg._b=b;dlg.showModal()};
+const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg._t=Date.now();const tvMenu=t==='تنظیمات تلویزیون'||t==='مدیریت فهرست‌های پخش';dlg.classList.toggle('iptv-settings-dialog',tvMenu);const sections=t==='تنظیمات تلویزیون'?{0:'وضعیت و آزمایش',3:'منابع جهانی',5:'شبکه‌های دستی'}:{};const glyphs=['◉','⇄','⌕','◎','▦','＋','☷'];let rows='';b.forEach((x,i)=>{if(tvMenu&&sections[i])rows+='<div class="iptv-settings-group">'+esc(sections[i])+'</div>';const label=String(x[0]);const hints=t==='تنظیمات تلویزیون'?['بررسی کنید منابع اینترنتی و فهرست‌های مکمل در دسترس هستند.','دریافت شبکه‌های بیشتر از منابع مکمل؛ این کار اختیاری است.','پیش از ذخیره، یک نشانی اینترنتی یا فایل فهرست را آزمایش کنید.','فعال یا غیرفعال‌کردن فهرست جهانی EVIPTV.','افزودن یا برداشتن دسته‌های جهانی ورزش، فیلم و خبر.','ثبت یک شبکه با نشانی مستقیم پخش.','دیدن، ویرایش یا حذف شبکه‌هایی که خودتان اضافه کرده‌اید.']:t==='مدیریت فهرست‌های پخش'?['ثبت یا تغییر نشانی اینترنتی فهرست کانال‌ها؛ مانند پیوند M3U یا M3U8.','انتخاب فایل فهرست کانال از حافظه گوشی.','جایگزین‌کردن فهرست فعلی با فهرست اصلی نغمه؛ فایل‌ها و شبکه‌های دستی پاک نمی‌شوند.','توقف استفاده از نشانی اینترنتی فعلی، بدون حذف فایل‌های واردشده.']:[];const hint=hints[i]||'';rows+='<button data-k="'+i+'" class="iptv-settings-row"><span class="iptv-settings-index">'+fa(i+1)+'</span><span class="iptv-settings-glyph">'+glyphs[i%glyphs.length]+'</span><span class="iptv-settings-copy"><span class="iptv-settings-label">'+esc(label)+'</span>'+(hint?'<small class="iptv-settings-hint">'+esc(hint)+'</small>':'')+'</span><span class="iptv-settings-arrow">‹</span></button>'});dlg.innerHTML='<div class="iptv-settings-heading"><span class="iptv-settings-symbol">'+(t==='تنظیمات تلویزیون'?'TV':'≡')+'</span><div><h3>'+esc(t)+'</h3><small>مدیریت تلویزیون اینترنتی نغمه</small></div></div>'+(body?'<p class="d iptv-settings-summary">'+esc(body)+'</p>':'')+(tvMenu?'<div class="iptv-settings-list">'+rows+'</div>':rows)+'<button data-k="x" class="ghost iptv-settings-close">بستن</button>';dlg._b=b;dlg.showModal()};
 dlg.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
  dlg.close();if(k!=='x'&&dlg._b[k])dlg._b[k][1]()};
 const savePl=()=>kvSet('pl',S.pl),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1713,15 +1713,28 @@ function getPlaylists() {
  let lists=[];
  try{const raw=localStorage.getItem('naghme_playlists');lists=raw?JSON.parse(raw):[]}catch(e){console.warn('Invalid saved IPTV playlists',e)}
  if(!Array.isArray(lists))lists=[];
- lists=lists.filter(x=>x&&Number.isFinite(Number(x.id))&&typeof x.name==='string'&&typeof x.url==='string'&&/^https?:\/\//i.test(x.url));
+ const activeRaw=IPTV.url||localStorage.getItem('naghme_active_playlist')||'';
+ const canonical=url=>{try{return new URL(String(url).trim()).href}catch{return ''}};
+ const active=canonical(activeRaw);
+ lists=lists.filter(x=>x&&Number.isFinite(Number(x.id))&&typeof x.name==='string'&&typeof x.url==='string'&&/^https?:\/\//i.test(x.url.trim()))
+  .map(x=>({...x,url:canonical(x.url),name:x.name.trim()||'فهرست بدون نام'})).filter(x=>x.url);
+ // پاک‌سازی رکوردهای قدیمی با نشانی یکسان؛ اولین رکورد معتبر نگه داشته می‌شود.
+ const unique=new Map();
+ for(const item of lists)if(!unique.has(item.url))unique.set(item.url,item);
+ lists=[...unique.values()];
  if(!lists.length)lists=[{id:1,name:'پیش‌فرض (IPTV-org)',url:IPTV_DEFAULT_URL}];
- const active=IPTV.url||localStorage.getItem('naghme_active_playlist')||'';
  if(active&&!lists.some(x=>x.url===active)){
   const id=lists.reduce((m,x)=>Math.max(m,Number(x.id)||0),0)+1;
   lists.push({id,name:'فهرست فعال',url:active});
  }
+ const usedIds=new Set();
+ lists=lists.map(item=>{
+  let id=Number(item.id);
+  if(!Number.isSafeInteger(id)||id<1||usedIds.has(id)){id=1;while(usedIds.has(id))id++}
+  usedIds.add(id);return {...item,id};
+ });
  try{localStorage.setItem('naghme_playlists',JSON.stringify(lists))}catch(e){console.warn('Save IPTV playlists',e)}
- if(!localStorage.getItem('naghme_active_playlist')&&active)localStorage.setItem('naghme_active_playlist',active);
+ if(!localStorage.getItem('naghme_active_playlist')&&activeRaw)localStorage.setItem('naghme_active_playlist',activeRaw);
  return lists;
 }
 function getActivePlaylistUrl() {
@@ -1794,9 +1807,10 @@ window.addNewPlaylist=function(){
  let parsed;try{parsed=new URL(url)}catch{alert('نشانی واردشده معتبر نیست. لطفاً آدرس کامل را با https:// یا http:// وارد کنید.');return}
  if(!['http:','https:'].includes(parsed.protocol)){alert('فقط نشانی‌های اینترنتی HTTP و HTTPS پذیرفته می‌شوند.');return}
  const lists=getPlaylists();
- if(lists.some(item=>item.url===url)){alert('این نشانی قبلاً به فهرست‌ها اضافه شده است.');return}
+ const normalized=new URL(url).href;
+ if(lists.some(item=>new URL(item.url).href===normalized)){alert('این نشانی قبلاً به فهرست‌ها اضافه شده است.');return}
  const newId=lists.length?Math.max(...lists.map(item=>Number(item.id)||0))+1:1;
- lists.push({id:newId,name,url});
+ lists.push({id:newId,name:name.trim(),url:normalized});
  localStorage.setItem('naghme_playlists',JSON.stringify(lists));
  refreshPlaylistManager();
 };
@@ -1806,7 +1820,8 @@ window.editPlaylist=async function(id){
  const url=prompt('نشانی اینترنتی جدید فهرست:',item.url);if(url===null)return;
  const cleanName=name.trim(),cleanUrl=url.trim(),oldUrl=item.url;if(!cleanName||!cleanUrl){alert('نام و نشانی فهرست نمی‌توانند خالی باشند.');return}
  try{const parsed=new URL(cleanUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error()}catch{alert('نشانی اینترنتی معتبر نیست.');return}
- item.name=cleanName;item.url=cleanUrl;localStorage.setItem('naghme_playlists',JSON.stringify(lists));
+ const normalized=new URL(cleanUrl).href;if(lists.some(x=>Number(x.id)!==Number(id)&&new URL(x.url).href===normalized)){alert('این نشانی قبلاً در فهرست دیگری ثبت شده است.');return}
+ item.name=cleanName;item.url=normalized;localStorage.setItem('naghme_playlists',JSON.stringify(lists));
  if(localStorage.getItem('naghme_active_playlist')===oldUrl){localStorage.setItem('naghme_active_playlist',cleanUrl);await kvSet('iptvUrl',cleanUrl);IPTV.url=cleanUrl}
  refreshPlaylistManager();
 };
