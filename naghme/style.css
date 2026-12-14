@@ -1766,3 +1766,51 @@ dialog.iptv-settings-dialog .iptv-settings-hint{font-size:11px;line-height:1.65}
  dialog.iptv-settings-dialog button.iptv-settings-row{min-height:66px;padding:8px;gap:7px}
  dialog.iptv-settings-dialog .iptv-settings-close{flex-basis:36px;width:36px;height:36px;min-height:36px}
 }
+
+
+/* Final mobile dialog polish: touch focus must not leave a neon-green halo.
+   Keyboard/assistive navigation keeps a clear, restrained gold focus indicator. */
+dialog.iptv-settings-dialog:focus,
+dialog.iptv-settings-dialog button:focus:not(:focus-visible){
+  outline:none!important;
+  box-shadow:none!important;
+}
+dialog.iptv-settings-dialog button:focus-visible{
+  outline:2px solid var(--ac2)!important;
+  outline-offset:2px!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ac2) 16%,transparent)!important;
+}
+dialog.iptv-settings-dialog .iptv-settings-close:focus:not(:focus-visible){
+  outline:none!important;
+  box-shadow:none!important;
+}
+dialog.iptv-settings-dialog::backdrop{
+  background:rgba(0,0,0,.72);
+  backdrop-filter:blur(3px);
+}
+dialog.iptv-settings-dialog{
+  box-sizing:border-box;
+  min-height:0;
+}
+dialog.iptv-settings-dialog .iptv-settings-summary{
+  box-sizing:border-box;
+  max-height:24dvh;
+  overflow:auto;
+  padding:10px 14px;
+}
+dialog.iptv-settings-dialog .iptv-settings-list{
+  min-height:0;
+  flex:1 1 0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+  scrollbar-width:thin;
+  overscroll-behavior-y:contain;
+}
+@media(max-width:480px){
+  dialog.iptv-settings-dialog{
+    width:min(96vw,560px);
+    max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+    margin:auto;
+  }
+}
