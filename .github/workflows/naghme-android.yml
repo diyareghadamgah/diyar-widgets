@@ -138,3 +138,5 @@ jobs:
           name: naghme-build-reports
           path: naghme/android/app/build/reports
           if-no-files-found: ignore
+
+# Trigger build for IPTV playlist manager audit build.
