@@ -1,5 +1,5 @@
 /* نغمه — «باز کردن با برنامهٔ دیگر» + تلاش دوبارهٔ خودکار برای تلویزیون
-   ۱) دکمهٔ «↗ برنامهٔ دیگر» کنار دکمهٔ اتصال دوباره اضافه می‌شود.
+   ۱) دکمهٔ «باز کردن با برنامهٔ دیگر» در ردیفی مستقل زیر کنترل‌های شبکه نمایش داده می‌شود.
    ۲) اگر پخش خطا بدهد، دو بار خودکار دوباره تلاش می‌کند؛ بعد دکمه برجسته می‌شود.
    روش باز کردن، به ترتیب: متد بومی openExternal (فایل native/…java.txt) ← منوی اشتراک‌گذاری سیستم ← کپی لینک. */
 (function(g){
@@ -65,12 +65,15 @@ function openExternal(key){
 function addButton(){
  var host=doc.querySelector('#tvpage .tvnow');
  if(!host||$('tvExternal'))return;
+ /* دکمه در ردیف مستقل قرار می‌گیرد تا با کنترل‌های کیفیت، تکرار اتصال و تمام‌صفحه تداخل نکند. */
+ var row=doc.createElement('div');
+ row.id='tvExternalRow';row.className='tv-external-row';row.dir='rtl';
  var b=doc.createElement('button');
  b.type='button';b.id='tvExternal';b.className='btn-sm';b.setAttribute('data-ext','open');
  b.setAttribute('aria-label','باز کردن با برنامهٔ دیگر');b.title='باز کردن این شبکه با برنامهٔ دیگر (VLC، MX Player و…)';
- b.textContent='↗ برنامهٔ دیگر';
- var retry=$('tvRetry');
- if(retry)retry.insertAdjacentElement('afterend',b);else host.appendChild(b);
+ b.textContent='↗ باز کردن با برنامهٔ دیگر';
+ row.appendChild(b);
+ host.insertAdjacentElement('afterend',row);
 }
 function onOk(){
  tries=0;clearTimeout(failTimer);clearTimeout(retryTimer);
