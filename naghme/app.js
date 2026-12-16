@@ -1331,7 +1331,7 @@ let vsT;function render(){const t=S.view.t,c=cur();freeURLs(new Set(c&&c.cid?['c
 /* ---------- Dialogs & helpers ---------- */
 const dlg=$('#dlg');
 const sheet=(t,b,body='')=>{dlg.className='';if(dlg.open)dlg.close();dlg._t=Date.now();dlg.innerHTML=`<h3>${esc(t)}</h3>`+(body?`<p class="d" style="white-space:pre-line;margin-bottom:8px">${esc(body)}</p>`:'')+b.map((x,i)=>`<button data-k="${i}">${esc(x[0])}</button>`).join('')+'<button data-k="x" class="ghost">بستن</button>';dlg._b=b;dlg.showModal()};
-dlg.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
+dlg.onclick=e=>{const target=e.target.closest?e.target.closest('[data-k]'):e.target;const k=target&&target.dataset&&target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
  dlg.close();if(k!=='x'&&dlg._b[k])dlg._b[k][1]()};
 const savePl=()=>kvSet('pl',S.pl),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const dl=(o,n)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
