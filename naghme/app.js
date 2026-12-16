@@ -519,7 +519,7 @@ async function manageImportedIPTVFiles(){
  const locals=IPTV_IMPORTED.localFiles.map(x=>({name:x.name||'رسانهٔ محلی',keys:[x.key],local:true}));
  const files=[...groups,...locals];
  const actions=[
-  ['＋ افزودن فایل فهرست یا رسانه از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['📂 افزودن دائمی فایل فهرست یا رسانه از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['📄 فهرست پیش‌فرض نغمه (آنلاین)',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)]
  ];
  if(files.length){
@@ -700,10 +700,11 @@ async function manageIPTVPlaylist(){
   ['🧪 آزمایش موقت لینک یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')],
   ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
+  ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
-  ['📂 افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['🗂 شبکه‌های دستی ('+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+')',()=>manageDirectIPTVChannels()]
  ];
@@ -722,7 +723,7 @@ async function manageIPTVPlaylist(){
    IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylist();
   }]);
  }else actions.push(['📂 هنوز فایل محلی وارد نشده است',()=>toast('برای افزودن فایل، گزینهٔ افزودن فایل M3U / M3U8 را انتخاب کن.')]);
- sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nاز این قسمت می‌توان فهرست آنلاین، منابع مکمل، فایل‌های واردشده و شبکه‌های دستی را مدیریت کرد. حذف فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند؛ فهرست پیش‌فرض نغمه و منابع اینترنتی مستقل باقی می‌مانند.');
+ sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nاز این قسمت می‌توان فهرست آنلاین، منابع مکمل، فایل‌های واردشده و شبکه‌های دستی را مدیریت کرد. گزینهٔ «افزودن دائمی فایل» فایل M3U انتخاب‌شده را در حافظهٔ برنامه ذخیره می‌کند و پس از بستن و بازکردن نغمه باقی می‌ماند؛ گزینهٔ «آزمایش موقت لینک یا فایل» فقط برای بررسی است و چیزی ذخیره یا به فهرست اضافه نمی‌کند. حذف فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند؛ فهرست پیش‌فرض نغمه و منابع اینترنتی مستقل باقی می‌مانند.');
 }
 // تشخیص نوع جریان از پسوند، پارامترهای URL یا metadata؛ برای لینک‌های امضاشده و بدون پسوند هم کاربرد دارد.
 function iptvStreamMimeType(channel){
