@@ -168,6 +168,21 @@ function ensureTabindex(){
 function scheduleTab(){if(!tabTimer)tabTimer=setTimeout(ensureTabindex,120)}
 function init(){
  ensureTabindex();
+ /* همگام‌سازی وضعیت پخش برای کلید MediaPlayPause */
+ try{
+  var np=g.NaghmeVideoPlayer,p=np&&np.isNative&&np.get?np.get():null;
+  if(p&&typeof p.addListener==='function'){
+   var a=p.addListener('playing',function(){paused=false});
+   var b=p.addListener('paused',function(){paused=true});
+   if(a&&a.catch)a.catch(function(){});
+   if(b&&b.catch)b.catch(function(){});
+  }
+  var video=doc.getElementById('iptvVideo');
+  if(video){
+   video.addEventListener('playing',function(){paused=false});
+   video.addEventListener('pause',function(){paused=true});
+  }
+ }catch(_){}
  if(g.MutationObserver){
   var mo=new MutationObserver(scheduleTab);
   ['tvpage','radioPage','videoPage','view'].forEach(function(id){var el=doc.getElementById(id);if(el)mo.observe(el,{childList:true,subtree:true})});
