@@ -1597,12 +1597,15 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
  body.mode-radio .radio-settings-panel{position:absolute!important;top:calc(100% + 8px)!important;right:0!important;z-index:99999!important;max-height:min(60dvh,520px)!important}
 }
 
-/* NAGHME NATIVE FOCUS HIGHLIGHT */
-*:focus {
-    outline: 4px solid #FFD700 !important;
-    box-shadow: 0 0 15px #FFD700 !important;
-    background-color: rgba(255, 215, 0, 0.2) !important;
-    transform: scale(1.05);
-    transition: all 0.2s ease;
-    z-index: 9999;
-}
+/* NAGHME TV FOCUS (remote / D-pad) */
+body:not(.remote-nav) :focus{outline:none}
+body.remote-nav :focus{outline:3px solid #ffd54a!important;outline-offset:2px!important;box-shadow:0 0 0 5px rgba(255,213,74,.25)!important;border-radius:10px}
+body.remote-nav .tvrow:focus{background:rgba(255,213,74,.14)!important}
+
+/* NAGHME external-player fallback */
+#tvExternal.attn{outline:2px solid #ffd54a;animation:tvExtPulse 1.2s ease-in-out infinite}
+@keyframes tvExtPulse{50%{box-shadow:0 0 0 6px rgba(255,213,74,.35)}}
+#tvExtPanel{margin:8px 0;padding:10px;border:1px solid var(--s2,#444);border-radius:10px;background:var(--s1,#1b1b22);font-size:13px}
+#tvExtPanel p{margin:0 0 6px}
+#tvExtPanel .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#tvExtPanel input{flex:1 1 200px;min-width:0;direction:ltr;min-height:36px;border:1px solid var(--s2,#444);border-radius:6px;padding:4px 8px;background:var(--bg,#111);color:var(--tx,#fff)}
