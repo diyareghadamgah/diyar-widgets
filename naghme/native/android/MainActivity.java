@@ -13,10 +13,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // پشتیبان: اگر dispatchKeyEvent جواب نداد، WebView را مستقیم فراخوانی کن
+        // کلیدهای ویوهای بومی (منوی شبکه‌ها/پلیر) نباید دوباره به WebView فرستاده شوند.
         try {
-            if (getBridge() != null && getBridge().getWebView() != null) {
-                if (getBridge().getWebView().dispatchKeyEvent(event)) {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            View focused = getCurrentFocus();
+            if (webView != null && (focused == null || isInsideWebView(webView, focused))) {
+                if (webView.dispatchKeyEvent(event)) {
                     return true;
                 }
             }
