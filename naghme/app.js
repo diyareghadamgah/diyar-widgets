@@ -737,7 +737,7 @@ async function manageIPTVPlaylist(){
    IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylist();
   }]);
  }else actions.push(['📂 هنوز فایل محلی وارد نشده است',()=>toast('برای افزودن فایل، گزینهٔ افزودن فایل M3U / M3U8 را انتخاب کن.')]);
- sheet('تنظیمات تلویزیون',actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nاز این قسمت می‌توان فهرست آنلاین، منابع مکمل، فایل‌های واردشده و شبکه‌های دستی را مدیریت کرد. گزینهٔ «افزودن دائمی فایل» فایل M3U انتخاب‌شده را در حافظهٔ برنامه ذخیره می‌کند و پس از بستن و بازکردن نغمه باقی می‌ماند؛ گزینهٔ «آزمایش موقت لینک یا فایل» فقط برای بررسی است و چیزی ذخیره یا به فهرست اضافه نمی‌کند. حذف فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند؛ فهرست پیش‌فرض نغمه و منابع اینترنتی مستقل باقی می‌مانند.');
+ openTVSettings(actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nفایل‌های واردشده در حافظهٔ برنامه باقی می‌مانند؛ حذف هر فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند.');
 }
 // تشخیص نوع جریان از پسوند، پارامترهای URL یا metadata؛ برای لینک‌های امضاشده و بدون پسوند هم کاربرد دارد.
 function iptvStreamMimeType(channel){
@@ -1326,7 +1326,31 @@ let vsT;function render(){const t=S.view.t,c=cur();freeURLs(new Set(c&&c.cid?['c
  if(t!=='scan'){clearTimeout(vsT);vsT=setTimeout(()=>kvSet('view',{v:S.view,filter:S.filter,sort:S.sort}),300)}}
 /* ---------- Dialogs & helpers ---------- */
 const dlg=$('#dlg');
-const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg._t=Date.now();dlg.innerHTML=`<h3>${esc(t)}</h3>`+(body?`<p class="d" style="white-space:pre-line;margin-bottom:8px">${esc(body)}</p>`:'')+b.map((x,i)=>`<button data-k="${i}">${esc(x[0])}</button>`).join('')+'<button data-k="x" class="ghost">بستن</button>';dlg._b=b;dlg.showModal()};
+const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg.className='';dlg._t=Date.now();dlg.innerHTML=`<h3>${esc(t)}</h3>`+(body?`<p class="d" style="white-space:pre-line;margin-bottom:8px">${esc(body)}</p>`:'')+b.map((x,i)=>`<button data-k="${i}">${esc(x[0])}</button>`).join('')+'<button data-k="x" class="ghost">بستن</button>';dlg._b=b;dlg.showModal()};
+function openTVSettings(actions,summary){
+ if(dlg.open)dlg.close();
+ const groups=[
+  {id:'playlists',title:'فهرست‌های پخش',sub:'انتخاب منبع تلویزیون و مدیریت فهرست‌های آنلاین و فایل‌های دستگاه',items:[]},
+  {id:'sources',title:'منابع و شبکه‌های مکمل',sub:'افزودن و بررسی منابع تکمیلی و وضعیت دسترسی آن‌ها',items:[]},
+  {id:'channels',title:'مدیریت کانال‌ها',sub:'افزودن شبکه با نشانی مستقیم و مدیریت شبکه‌های دستی',items:[]},
+  {id:'security',title:'امنیت و حریم دسترسی',sub:'تنظیم رمز و کنترل دسترسی به دسته‌ها و شبکه‌ها',items:[]}
+ ];
+ actions.forEach((action,index)=>{
+  const label=String(action[0]||'');let group=groups[0];
+  if(/قفل|امنیت/.test(label))group=groups[3];
+  else if(/سلامت منابع|شبکه‌های مکمل|آزمایش موقت|EVIPTV|دسته‌های جهانی/.test(label))group=groups[1];
+  else if(/افزودن شبکه با نشانی مستقیم|شبکه‌های دستی/.test(label))group=groups[2];
+  const desc=/بازگشت به فهرست/.test(label)?'بازگرداندن فهرست اصلی و همهٔ کانال‌های پیش‌فرض نغمه':/نشانی فهرست آنلاین/.test(label)?'ثبت یا جایگزینی نشانی اینترنتی فهرست کانال‌ها':/افزودن دائمی فایل/.test(label)?'انتخاب فایل M3U از حافظه و نگهداری آن در برنامه':/آزمایش موقت/.test(label)?'بررسی یک نشانی یا فایل بدون ذخیره‌کردن آن':/سلامت منابع/.test(label)?'بررسی دسترسی و پاسخ‌گویی منابع تعریف‌شده':/قفل/.test(label)?'قفل‌گذاری دسته‌ها و کانال‌ها و تغییر رمز ورود':/غیرفعال‌کردن|فعال‌کردن/.test(label)?'تغییر وضعیت این فهرست بدون حذف اطلاعات آن':/حذف/.test(label)?'پاک‌کردن مورد انتخاب‌شده از حافظهٔ برنامه':/شبکه‌های دستی/.test(label)?'مشاهده و ویرایش شبکه‌هایی که دستی اضافه کرده‌اید':/شبکه با نشانی/.test(label)?'ثبت یک کانال با آدرس مستقیم پخش':'مدیریت و تنظیم منبع انتخاب‌شده';
+  group.items.push({label,index,desc});
+ });
+ const icons={playlists:'▤',sources:'◉',channels:'▦',security:'⌑'};
+ dlg.className='tv-settings-dialog';dlg._t=Date.now();dlg._b=actions;
+ dlg.innerHTML='<header class="tv-settings-head"><div class="tv-settings-mark">TV</div><div class="tv-settings-title"><h2>تنظیمات تلویزیون</h2><p>مدیریت حرفه‌ای فهرست‌ها، منابع و دسترسی کانال‌ها</p></div><button type="button" class="tv-settings-close" data-k="x" aria-label="بستن">×</button></header>'+
+ '<div class="tv-settings-summary"><span class="tv-settings-live"></span><div><b>وضعیت فعلی</b><p>'+esc(summary.split('\n')[0]||'آمادهٔ مدیریت تلویزیون')+'</p></div></div>'+
+ '<div class="tv-settings-body">'+groups.filter(g=>g.items.length).map(g=>'<section class="tv-settings-group" aria-labelledby="tv-settings-'+g.id+'"><div class="tv-settings-group-head"><span class="tv-settings-icon">'+icons[g.id]+'</span><div><h3 id="tv-settings-'+g.id+'">'+g.title+'</h3><p>'+g.sub+'</p></div></div><div class="tv-settings-items">'+g.items.map(item=>'<button type="button" class="tv-settings-item" data-k="'+item.index+'"><span class="tv-settings-item-copy"><b>'+esc(item.label)+'</b><small>'+esc(item.desc)+'</small></span><span class="tv-settings-chevron">‹</span></button>').join('')+'</div></section>').join('')+'</div>'+
+ '<footer class="tv-settings-footer"><span>نغمه · تنظیمات IPTV</span><button type="button" data-k="x">بازگشت</button></footer>';
+ dlg.showModal();
+}
 dlg.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
  dlg.close();if(k!=='x'&&dlg._b[k])dlg._b[k][1]()};
 const savePl=()=>kvSet('pl',S.pl),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);

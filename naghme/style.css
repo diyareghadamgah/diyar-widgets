@@ -1620,3 +1620,28 @@ body.mode-tv .tv-external-row #tvExternal{height:34px;min-height:34px;padding:0 
 body.mode-tv #iptvStatus{order:5}
 body.mode-tv #tvpage.iptv-split-landscape .tv-external-row{flex:0 0 36px;height:36px;min-height:36px}
 body.tv-fullscreen .tv-external-row{display:none!important}
+
+/* Premium TV settings panel */
+#dlg.tv-settings-dialog{width:min(94vw,760px);max-width:760px;max-height:min(90dvh,820px);padding:0;overflow:hidden;border:1px solid rgba(217,179,75,.38);border-radius:22px;background:linear-gradient(155deg,#171923 0%,#10131b 100%);box-shadow:0 24px 80px #000b;color:#f4f3ef;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif}
+#dlg.tv-settings-dialog::backdrop{background:rgba(2,5,12,.78);backdrop-filter:blur(7px)}
+.tv-settings-head{display:flex;align-items:center;gap:14px;padding:20px 22px 17px;border-bottom:1px solid #ffffff12;background:linear-gradient(110deg,#202331,#171a24)}
+.tv-settings-mark{width:48px;height:48px;display:grid;place-items:center;flex:0 0 48px;border-radius:15px;background:linear-gradient(145deg,#d9b34b,#98752c);color:#17130a;font-size:15px;font-weight:900;letter-spacing:1px;box-shadow:0 5px 18px #d9b34b30}
+.tv-settings-title{min-width:0;flex:1}.tv-settings-title h2{margin:0;color:#f4d98c;font-size:19px;font-weight:800;line-height:1.6}.tv-settings-title p{margin:2px 0 0;color:#a8adbb;font-size:11px;line-height:1.7}
+#dlg.tv-settings-dialog .tv-settings-close{width:38px;height:38px;min-height:38px;flex:0 0 38px;margin:0;padding:0;text-align:center;border-radius:12px;background:#ffffff0b;border:1px solid #ffffff20;color:#d9dce5;font-size:23px}
+.tv-settings-summary{display:flex;align-items:center;gap:11px;margin:14px 18px 4px;padding:12px 14px;border:1px solid #d9b34b35;border-radius:13px;background:linear-gradient(100deg,#d9b34b12,#ffffff04)}
+.tv-settings-live{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#4bd69a;box-shadow:0 0 0 4px #4bd69a20}
+.tv-settings-summary b{display:block;color:#e8d39a;font-size:11px}.tv-settings-summary p{margin:3px 0 0;color:#c5c8d1;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.tv-settings-body{max-height:calc(min(90dvh,820px) - 190px);overflow-y:auto;overscroll-behavior:contain;padding:8px 18px 18px;scrollbar-width:thin;scrollbar-color:#71603a transparent}
+.tv-settings-group{margin-top:14px}.tv-settings-group-head{display:flex;align-items:center;gap:10px;margin:0 2px 8px}
+.tv-settings-icon{width:34px;height:34px;display:grid;place-items:center;flex:0 0 34px;border-radius:11px;background:#d9b34b18;border:1px solid #d9b34b35;color:#e6c46c;font-size:18px}
+.tv-settings-group-head h3{margin:0;color:#f0d58f;font-size:14px;font-weight:800}.tv-settings-group-head p{margin:2px 0 0;color:#858d9d;font-size:10px;line-height:1.6}
+.tv-settings-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dlg.tv-settings-dialog .tv-settings-item{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;margin:0;padding:11px 13px;border:1px solid #ffffff12;border-radius:13px;background:linear-gradient(145deg,#222632,#1a1e28);color:#f3f3f5;text-align:right;transition:border-color .15s,background .15s}
+#dlg.tv-settings-dialog .tv-settings-item:active{border-color:#d9b34b;background:#2c2a25}
+.tv-settings-item-copy{display:block;min-width:0;flex:1}.tv-settings-item-copy b{display:block;font-size:12px;font-weight:700;line-height:1.8}.tv-settings-item-copy small{display:block;margin-top:2px;color:#9299a8;font-size:10px;font-weight:400;line-height:1.7}
+.tv-settings-chevron{color:#d9b34b;font-size:23px;line-height:1}
+.tv-settings-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #ffffff12;background:#141720;color:#818897;font-size:10px}
+#dlg.tv-settings-dialog .tv-settings-footer button{width:auto;min-width:104px;min-height:38px;margin:0;padding:7px 16px;text-align:center;border:1px solid #8e7338;border-radius:10px;background:#d9b34b;color:#17130a;font-size:12px;font-weight:800}
+body.remote-nav #dlg.tv-settings-dialog :focus{outline:3px solid #ffd54a!important;outline-offset:2px!important}
+@media(max-width:560px){#dlg.tv-settings-dialog{width:calc(100vw - 18px);max-height:92dvh;border-radius:18px}.tv-settings-head{padding:14px}.tv-settings-mark{width:40px;height:40px;flex-basis:40px;border-radius:12px}.tv-settings-title h2{font-size:16px}.tv-settings-body{max-height:calc(92dvh - 174px);padding:6px 12px 14px}.tv-settings-summary{margin:10px 12px 2px}.tv-settings-items{grid-template-columns:1fr;gap:7px}.tv-settings-item-copy b{font-size:12px}.tv-settings-group-head p{font-size:9px}}
+@media(orientation:landscape) and (min-width:650px){#dlg.tv-settings-dialog{width:min(88vw,850px)}.tv-settings-body{max-height:calc(90dvh - 190px)}.tv-settings-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
