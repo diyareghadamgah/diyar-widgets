@@ -1,5 +1,8 @@
 package ir.diyareghadamgah.naghme
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.util.Log
@@ -132,6 +135,34 @@ class NaghmeVideoPlayerPlugin : Plugin() {
         }.start()
     }
 
+
+    /** باز کردن جریان با برنامهٔ دیگر از منوی انتخاب اندروید. */
+    @PluginMethod
+    fun openExternal(call: PluginCall) {
+        val url = call.getString("url")?.trim().orEmpty()
+        if (url.isEmpty() || !Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(url)) {
+            call.reject("url_required")
+            return
+        }
+        val act = activity ?: return call.reject("Activity not available")
+        val title = call.getString("title") ?: ""
+        val ua = call.getString("userAgent") ?: ""
+        act.runOnUiThread {
+            try {
+                val view = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.parse(url), "video/*")
+                    putExtra("title", title)
+                    if (ua.isNotEmpty()) putExtra("headers", arrayOf("User-Agent", ua))
+                }
+                act.startActivity(Intent.createChooser(view, "باز کردن با…"))
+                call.resolve()
+            } catch (_: ActivityNotFoundException) {
+                call.reject("no_app")
+            } catch (e: Exception) {
+                call.reject("open_failed", e)
+            }
+        }
+    }
 
     /** نمایش صفحه رسمی فام در WebView داخلی؛ تبلیغات و کنترل‌های خود سایت حفظ می‌شوند. */
     @PluginMethod
