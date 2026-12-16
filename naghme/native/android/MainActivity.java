@@ -17,7 +17,18 @@ public class MainActivity extends BridgeActivity {
         try {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
             View focused = getCurrentFocus();
-            if (webView != null && (focused == null || isInsideWebView(webView, focused))) {
+            boolean remoteCommand =
+                    keyCode == KeyEvent.KEYCODE_MENU ||
+                    keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
+                    keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
+                    keyCode == KeyEvent.KEYCODE_PAGE_UP ||
+                    keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_NEXT ||
+                    keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            if (webView != null && (remoteCommand || focused == null || isInsideWebView(webView, focused))) {
                 if (webView.dispatchKeyEvent(event)) {
                     return true;
                 }
