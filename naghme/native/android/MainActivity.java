@@ -13,24 +13,11 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // کلیدهای ویوهای بومی (منوی شبکه‌ها/پلیر) نباید دوباره به WebView فرستاده شوند.
+        // فقط وقتی WebView فوکوس دارد، کلید را به آن بسپار؛ منوی بومی کانال و پلیر باید کلیدهای خود را دریافت کنند.
         try {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
             View focused = getCurrentFocus();
-            boolean remoteCommand =
-                    keyCode == KeyEvent.KEYCODE_BACK ||
-                    keyCode == KeyEvent.KEYCODE_ESCAPE ||
-                    keyCode == KeyEvent.KEYCODE_MENU ||
-                    keyCode == KeyEvent.KEYCODE_CHANNEL_UP ||
-                    keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN ||
-                    keyCode == KeyEvent.KEYCODE_PAGE_UP ||
-                    keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
-                    keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
-                    keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
-                    keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
-                    keyCode == KeyEvent.KEYCODE_MEDIA_NEXT ||
-                    keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS;
-            if (webView != null && (remoteCommand || focused == null || isInsideWebView(webView, focused))) {
+            if (webView != null && (focused == null || isInsideWebView(webView, focused))) {
                 if (webView.dispatchKeyEvent(event)) {
                     return true;
                 }
