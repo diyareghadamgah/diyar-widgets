@@ -187,4 +187,4 @@ function init(){
 }
 g.NaghmeRemote={move:move,goBack:goBack,zap:zap,_pick:pick};
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})(typeof window!=='undefined'?window:globalThis);
+})(window);
