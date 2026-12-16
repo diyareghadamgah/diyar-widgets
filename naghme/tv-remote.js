@@ -105,6 +105,7 @@ function goBack(){
  }
  var fsx=doc.getElementById('tvfsx');
  if(fsx&&!fsx.hidden&&isVisible(fsx)){fsx.click();return true}
+ if(doc.body.classList.contains('tv-fullscreen')&&typeof g.NaghmeIPTVFullscreen==='function'){g.NaghmeIPTVFullscreen(false);return true}
  var ae=doc.activeElement;
  if(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&TEXT_INPUT.test(ae.type||'text')))){ae.blur();return true}
  var mode=g.NaghmeMode&&g.NaghmeMode.current;
