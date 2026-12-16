@@ -8,32 +8,41 @@
 'use strict';
 if(g.NaghmeRemote)return;
 var doc=g.document;
-var TAB_SEL='.tvrow,.radio-station,.video-item,.song-row,.card,[data-a="iptvplay"]';
+var TAB_SEL='.tvrow,.radio-station,.video-item,.song-row,.card,label[for],[data-a]:not(button):not(a):not(input):not(select):not(textarea):not(label)';
 var FOC_SEL='button,a[href],input,select,textarea,[tabindex]';
 var TEXT_INPUT=/^(text|search|url|email|password|number|tel)$/i;
 var NATIVE_CLICK={BUTTON:1,A:1,INPUT:1,SELECT:1,TEXTAREA:1,SUMMARY:1};
 
 function gap(a1,a2,b1,b2){return Math.max(0,Math.max(a1,b1)-Math.min(a2,b2))}
-
-/* انتخاب نزدیک‌ترین عنصر در جهت داده‌شده؛ تابع خالص و قابل‌آزمون */
-function pick(dir,curEl,c,list){
+function overlapRatio(a1,a2,b1,b2){
+ var ov=Math.min(a2,b2)-Math.max(a1,b1),m=Math.min(a2-a1,b2-b1);
+ return m>0?ov/m:(ov>=0?1:0);
+}
+function pickPass(dir,curEl,c,list,mode){
  var cx=c.left+c.width/2,cy=c.top+c.height/2,best=null,bs=Infinity;
  for(var i=0;i<list.length;i++){
   var it=list[i],r=it.r;
   if(it.el===curEl)continue;
   var vertical=(dir==='up'||dir==='down');
   if(vertical&&curEl&&curEl.contains&&(curEl.contains(it.el)||it.el.contains(curEl)))continue;
-  var dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy,primary,cross,off;
-  if(dir==='up'){if(dy>-2)continue;primary=-dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx)}
-  else if(dir==='down'){if(dy<2)continue;primary=dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx)}
-  else if(dir==='left'){if(dx>-2)continue;primary=-dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy)}
-  else{if(dx<2)continue;primary=dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy)}
+  var dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy,primary,cross,off,ratio;
+  if(dir==='up'){if(dy>-2)continue;primary=-dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx);ratio=overlapRatio(c.left,c.right,r.left,r.right)}
+  else if(dir==='down'){if(dy<2)continue;primary=dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx);ratio=overlapRatio(c.left,c.right,r.left,r.right)}
+  else if(dir==='left'){if(dx>-2)continue;primary=-dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy);ratio=overlapRatio(c.top,c.bottom,r.top,r.bottom)}
+  else{if(dx<2)continue;primary=dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy);ratio=overlapRatio(c.top,c.bottom,r.top,r.bottom)}
+  if(mode===1&&ratio<.3)continue;
+  if(mode===2&&cross>primary*1.5+8)continue;
   var s=primary+cross*4+off*.25;
   if(s<bs){bs=s;best=it.el}
  }
  return best;
 }
-
+function pick(dir,curEl,c,list){
+ var best=pickPass(dir,curEl,c,list,1);
+ if(!best)best=pickPass(dir,curEl,c,list,2);
+ if(!best&&(dir==='up'||dir==='down'))best=pickPass(dir,curEl,c,list,3);
+ return best;
+}
 function isVisible(el){
  if(!el||el.disabled||el.type==='hidden'||el.getAttribute('aria-hidden')==='true')return false;
  if(el.closest&&el.closest('[hidden],[inert]'))return false;
@@ -42,7 +51,13 @@ function isVisible(el){
  var cs=g.getComputedStyle(el);
  return !(cs.visibility==='hidden'||cs.display==='none');
 }
-function scope(){return doc.querySelector('dialog[open]')||doc}
+function scope(){
+ var d=doc.querySelector('dialog[open]');
+ if(d)return d;
+ var rp=doc.getElementById('radioSettingsPanel');
+ if(rp&&!rp.hidden&&isVisible(rp))return rp;
+ return doc;
+}
 function candidates(){
  var all=scope().querySelectorAll(FOC_SEL),out=[];
  for(var i=0;i<all.length;i++){var el=all[i];if(el.tabIndex<0)continue;if(isVisible(el))out.push({el:el,r:el.getBoundingClientRect()})}
@@ -71,7 +86,6 @@ function move(dir){
  if(next){focusEl(next);return true}
  return false;
 }
-
 function tvVisible(){var p=doc.getElementById('tvpage');return !!(p&&!p.hidden)}
 function zap(step){
  if(!tvVisible())return false;
@@ -84,6 +98,19 @@ function zap(step){
  try{rows[n].scrollIntoView({block:'center'})}catch(_){}
  return true;
 }
+
+/* پلیر بومی (ExoPlayer) روی WebView کشیده می‌شود و پنجرهٔ تنظیمات را می‌پوشاند؛
+   تا وقتی پنجره باز است پلیر پنهان می‌شود (پخش و صدا ادامه دارد) و بعد از بستن برمی‌گردد. */
+var guardHidden=false;
+function nativePlayer(){try{var n=g.NaghmeVideoPlayer;return n&&n.isNative&&n.get?n.get():null}catch(_){return null}}
+function syncDialogGuard(){
+ var p=nativePlayer();
+ if(!p||typeof p.setVisible!=='function')return;
+ var open=!!doc.querySelector('dialog[open]');
+ var quiet=function(){};
+ if(open&&!guardHidden&&tvVisible()){guardHidden=true;try{Promise.resolve(p.setVisible({visible:false})).catch(quiet)}catch(_){}}
+ else if(!open&&guardHidden){guardHidden=false;if(tvVisible()){try{Promise.resolve(p.setVisible({visible:true})).catch(quiet)}catch(_){}}}
+}
 var paused=false;
 function togglePlay(want){
  if(!tvVisible())return false;
@@ -95,12 +122,17 @@ function togglePlay(want){
   paused=!want;return true;
  }catch(_){return false}
 }
-
 function goBack(){
  var d=doc.querySelector('dialog[open]');
  if(d){
   var close=d.querySelector('.iptv-settings-close,[data-close],[data-a="close"]');
   if(close)close.click();else{try{d.close()}catch(_){}}
+  return true;
+ }
+ var rp=doc.getElementById('radioSettingsPanel');
+ if(rp&&!rp.hidden&&isVisible(rp)){
+  var tb=doc.querySelector('#radioPage [data-radio="settings"],#radioPage .radio-settings-btn');
+  if(tb){tb.click();try{tb.focus()}catch(_){}}else rp.hidden=true;
   return true;
  }
  var fsx=doc.getElementById('tvfsx');
@@ -112,7 +144,6 @@ function goBack(){
  if(mode&&mode!=='home'){var b=doc.getElementById('modeBack');if(b&&isVisible(b)){b.click();return true}}
  return false;
 }
-
 function dirOf(e){
  var k=e.key,c=e.keyCode;
  if(k==='ArrowUp'||k==='Up'||c===38)return 'up';
@@ -121,6 +152,13 @@ function dirOf(e){
  if(k==='ArrowRight'||k==='Right'||c===39)return 'right';
  return '';
 }
+function isVerticalRange(el){
+ try{
+  if(el.getAttribute('orient')==='vertical')return true;
+  if(/^vertical/.test(g.getComputedStyle(el).writingMode||''))return true;
+  var r=el.getBoundingClientRect();return r.height>r.width*1.5;
+ }catch(_){return false}
+}
 function onKey(e){
  if(e.altKey||e.ctrlKey||e.metaKey)return;
  var k=e.key,c=e.keyCode,t=doc.activeElement,tag=t&&t.tagName;
@@ -128,7 +166,10 @@ function onKey(e){
  var isRange=tag==='INPUT'&&t.type==='range';
  var dir=dirOf(e);
  if(dir){
-  if((dir==='left'||dir==='right')&&(typing||isRange))return;   // حرکت مکان‌نما و لغزنده‌ی صدا
+  if(isRange){
+   var vert=isVerticalRange(t);
+   if(vert?(dir==='up'||dir==='down'):(dir==='left'||dir==='right'))return;
+  }else if((dir==='left'||dir==='right')&&typing)return;
   if(move(dir)){e.preventDefault();e.stopPropagation()}
   return;
  }
@@ -157,8 +198,6 @@ function onKey(e){
   }
  }
 }
-
-/* tabindex برای ردیف‌ها (div) تا قابل‌فوکوس باشند؛ فقط روی همین انتخاب‌گرها، نه کل صفحه */
 var tabTimer=0;
 function ensureTabindex(){
  tabTimer=0;
@@ -168,7 +207,6 @@ function ensureTabindex(){
 function scheduleTab(){if(!tabTimer)tabTimer=setTimeout(ensureTabindex,120)}
 function init(){
  ensureTabindex();
- /* همگام‌سازی وضعیت پخش برای کلید MediaPlayPause */
  try{
   var np=g.NaghmeVideoPlayer,p=np&&np.isNative&&np.get?np.get():null;
   if(p&&typeof p.addListener==='function'){
@@ -186,12 +224,12 @@ function init(){
  if(g.MutationObserver){
   var mo=new MutationObserver(scheduleTab);
   ['tvpage','radioPage','videoPage','view'].forEach(function(id){var el=doc.getElementById(id);if(el)mo.observe(el,{childList:true,subtree:true})});
+  new MutationObserver(syncDialogGuard).observe(doc.documentElement,{attributes:true,attributeFilter:['open'],subtree:true});
  }
  doc.addEventListener('click',scheduleTab,true);
  doc.addEventListener('keydown',onKey,true);
  doc.addEventListener('pointerdown',function(){doc.body.classList.remove('remote-nav')},true);
  doc.addEventListener('touchstart',function(){doc.body.classList.remove('remote-nav')},{capture:true,passive:true});
- /* کلید Back سخت‌افزاری اندروید (Capacitor App) */
  try{
   var A=g.Capacitor&&g.Capacitor.Plugins&&g.Capacitor.Plugins.App;
   if(A&&typeof A.addListener==='function'){
