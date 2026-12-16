@@ -522,8 +522,12 @@ class NaghmeVideoPlayerPlugin : Plugin() {
                 rightMargin = margin
                 topMargin = margin
             })
+            button.requestFocus()
             iptvChannelMenuButton = button
-        } else iptvChannelMenuButton?.visibility = View.VISIBLE
+        } else {
+            iptvChannelMenuButton?.visibility = View.VISIBLE
+            iptvChannelMenuButton?.requestFocus()
+        }
 
         if (iptvChannelMenuPanel == null) {
             val panel = LinearLayout(act).apply {
