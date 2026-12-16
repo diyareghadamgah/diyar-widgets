@@ -1,0 +1,189 @@
+/* نغمه — ناوبری با ریموت / دکمه‌های جهت‌نما (D-pad) برای همهٔ بخش‌ها
+   جایگزین سه هندلر قدیمی app.js (NAGHME_REMOTE_SUPPORT_ALL، NAGHME_TABINDEX_FIX، NAGHME_REMOTE_DEBUG).
+   • حرکت بر اساس موقعیت واقعی عناصر روی صفحه (چپ/راست/بالا/پایین) — به همهٔ دکمه‌ها، دسته‌ها، جست‌وجو و تنظیمات می‌رسد
+   • Enter/OK روی ردیف شبکه‌ها پخش می‌کند
+   • Back/Escape: بستن پنجره ← خروج از تمام‌صفحه ← بازگشت به خانه
+   • کلیدهای کانال/صفحه: شبکهٔ بعدی و قبلی؛ کلیدهای مدیا: پخش/توقف؛ Menu: باز کردن با برنامهٔ دیگر */
+(function(g){
+'use strict';
+if(g.NaghmeRemote)return;
+var doc=g.document;
+var TAB_SEL='.tvrow,.radio-station,.video-item,.song-row,.card,[data-a="iptvplay"]';
+var FOC_SEL='button,a[href],input,select,textarea,[tabindex]';
+var TEXT_INPUT=/^(text|search|url|email|password|number|tel)$/i;
+var NATIVE_CLICK={BUTTON:1,A:1,INPUT:1,SELECT:1,TEXTAREA:1,SUMMARY:1};
+
+function gap(a1,a2,b1,b2){return Math.max(0,Math.max(a1,b1)-Math.min(a2,b2))}
+
+/* انتخاب نزدیک‌ترین عنصر در جهت داده‌شده؛ تابع خالص و قابل‌آزمون */
+function pick(dir,curEl,c,list){
+ var cx=c.left+c.width/2,cy=c.top+c.height/2,best=null,bs=Infinity;
+ for(var i=0;i<list.length;i++){
+  var it=list[i],r=it.r;
+  if(it.el===curEl)continue;
+  var vertical=(dir==='up'||dir==='down');
+  if(vertical&&curEl&&curEl.contains&&(curEl.contains(it.el)||it.el.contains(curEl)))continue;
+  var dx=r.left+r.width/2-cx,dy=r.top+r.height/2-cy,primary,cross,off;
+  if(dir==='up'){if(dy>-2)continue;primary=-dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx)}
+  else if(dir==='down'){if(dy<2)continue;primary=dy;cross=gap(c.left,c.right,r.left,r.right);off=Math.abs(dx)}
+  else if(dir==='left'){if(dx>-2)continue;primary=-dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy)}
+  else{if(dx<2)continue;primary=dx;cross=gap(c.top,c.bottom,r.top,r.bottom);off=Math.abs(dy)}
+  var s=primary+cross*4+off*.25;
+  if(s<bs){bs=s;best=it.el}
+ }
+ return best;
+}
+
+function isVisible(el){
+ if(!el||el.disabled||el.type==='hidden'||el.getAttribute('aria-hidden')==='true')return false;
+ if(el.closest&&el.closest('[hidden],[inert]'))return false;
+ var r=el.getBoundingClientRect();
+ if(r.width<2||r.height<2)return false;
+ var cs=g.getComputedStyle(el);
+ return !(cs.visibility==='hidden'||cs.display==='none');
+}
+function scope(){return doc.querySelector('dialog[open]')||doc}
+function candidates(){
+ var all=scope().querySelectorAll(FOC_SEL),out=[];
+ for(var i=0;i<all.length;i++){var el=all[i];if(el.tabIndex<0)continue;if(isVisible(el))out.push({el:el,r:el.getBoundingClientRect()})}
+ return out;
+}
+function focusEl(el){
+ try{el.focus({preventScroll:true})}catch(_){el.focus()}
+ doc.body.classList.add('remote-nav');
+ var inList=el.closest&&el.closest('.tvlist,#radioStations,.radio-list,.video-list');
+ try{el.scrollIntoView({block:inList?'center':'nearest',inline:'nearest'})}catch(_){}
+}
+function startPoint(items){
+ var on=doc.querySelector('#iptvResults .tvrow.on');
+ if(on&&isVisible(on))return on;
+ var vh=g.innerHeight||600;
+ for(var i=0;i<items.length;i++){var r=items[i].r;if(r.bottom>0&&r.top<vh)return items[i].el}
+ return items.length?items[0].el:null;
+}
+function move(dir){
+ var items=candidates();
+ if(!items.length)return false;
+ var cur=doc.activeElement,found=false;
+ for(var i=0;i<items.length;i++)if(items[i].el===cur){found=true;break}
+ if(!cur||cur===doc.body||!found){var s=startPoint(items);if(s){focusEl(s);return true}return false}
+ var next=pick(dir,cur,cur.getBoundingClientRect(),items);
+ if(next){focusEl(next);return true}
+ return false;
+}
+
+function tvVisible(){var p=doc.getElementById('tvpage');return !!(p&&!p.hidden)}
+function zap(step){
+ if(!tvVisible())return false;
+ var all=doc.querySelectorAll('#iptvResults [data-a="iptvplay"]'),rows=[],idx=-1;
+ for(var i=0;i<all.length;i++){if(isVisible(all[i])){rows.push(all[i]);if(all[i].classList.contains('on'))idx=rows.length-1}}
+ if(!rows.length||typeof g.playIPTV!=='function')return false;
+ var n=idx<0?0:(idx+step+rows.length)%rows.length;
+ var key=rows[n].getAttribute('data-v');
+ g.playIPTV(key);
+ try{rows[n].scrollIntoView({block:'center'})}catch(_){}
+ return true;
+}
+var paused=false;
+function togglePlay(want){
+ if(!tvVisible())return false;
+ if(want===undefined)want=paused;
+ var np=g.NaghmeVideoPlayer;
+ try{
+  if(np&&np.isNative&&typeof np.pause==='function'){Promise.resolve(want?np.resume():np.pause()).catch(function(){})}
+  else{var v=doc.getElementById('iptvVideo');if(v){if(want)v.play();else v.pause()}}
+  paused=!want;return true;
+ }catch(_){return false}
+}
+
+function goBack(){
+ var d=doc.querySelector('dialog[open]');
+ if(d){
+  var close=d.querySelector('.iptv-settings-close,[data-close],[data-a="close"]');
+  if(close)close.click();else{try{d.close()}catch(_){}}
+  return true;
+ }
+ var fsx=doc.getElementById('tvfsx');
+ if(fsx&&!fsx.hidden&&isVisible(fsx)){fsx.click();return true}
+ var ae=doc.activeElement;
+ if(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&TEXT_INPUT.test(ae.type||'text')))){ae.blur();return true}
+ var mode=g.NaghmeMode&&g.NaghmeMode.current;
+ if(mode&&mode!=='home'){var b=doc.getElementById('modeBack');if(b&&isVisible(b)){b.click();return true}}
+ return false;
+}
+
+function dirOf(e){
+ var k=e.key,c=e.keyCode;
+ if(k==='ArrowUp'||k==='Up'||c===38)return 'up';
+ if(k==='ArrowDown'||k==='Down'||c===40)return 'down';
+ if(k==='ArrowLeft'||k==='Left'||c===37)return 'left';
+ if(k==='ArrowRight'||k==='Right'||c===39)return 'right';
+ return '';
+}
+function onKey(e){
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ var k=e.key,c=e.keyCode,t=doc.activeElement,tag=t&&t.tagName;
+ var typing=tag==='TEXTAREA'||(tag==='INPUT'&&TEXT_INPUT.test(t.type||'text'));
+ var isRange=tag==='INPUT'&&t.type==='range';
+ var dir=dirOf(e);
+ if(dir){
+  if((dir==='left'||dir==='right')&&(typing||isRange))return;   // حرکت مکان‌نما و لغزنده‌ی صدا
+  if(move(dir)){e.preventDefault();e.stopPropagation()}
+  return;
+ }
+ if(k==='Enter'||c===13||c===23){
+  if(!t||t===doc.body)return;
+  if(e.repeat){e.preventDefault();return}
+  if(tag==='SELECT'){e.preventDefault();try{if(t.showPicker)t.showPicker();else t.click()}catch(_){t.click()}return}
+  if(!NATIVE_CLICK[tag]){e.preventDefault();t.click();return}
+  if(c===23&&(tag==='BUTTON'||tag==='A')){e.preventDefault();t.click()}
+  return;
+ }
+ if(k==='Escape'||k==='GoBack'||k==='BrowserBack'||c===27||c===4||((k==='Backspace'||c===8)&&!typing)){
+  if(goBack()){e.preventDefault();e.stopPropagation()}
+  return;
+ }
+ if(typing)return;
+ if(k==='ChannelUp'||c===427||k==='PageDown'||c===34||k==='MediaTrackNext'||c===176){if(zap(1))e.preventDefault();return}
+ if(k==='ChannelDown'||c===428||k==='PageUp'||c===33||k==='MediaTrackPrevious'||c===177){if(zap(-1))e.preventDefault();return}
+ if(k==='MediaPlayPause'||c===179){if(togglePlay())e.preventDefault();return}
+ if(k==='MediaPlay'||c===126){if(togglePlay(true))e.preventDefault();return}
+ if(k==='MediaPause'||c===127){if(togglePlay(false))e.preventDefault();return}
+ if(k==='ContextMenu'||k==='Menu'||c===93||c===82){
+  if(g.NaghmeExternal&&tvVisible()){
+   var row=t&&t.closest?t.closest('[data-a="iptvplay"]'):null;
+   g.NaghmeExternal.open(row?row.getAttribute('data-v'):'');e.preventDefault();
+  }
+ }
+}
+
+/* tabindex برای ردیف‌ها (div) تا قابل‌فوکوس باشند؛ فقط روی همین انتخاب‌گرها، نه کل صفحه */
+var tabTimer=0;
+function ensureTabindex(){
+ tabTimer=0;
+ var list=doc.querySelectorAll(TAB_SEL);
+ for(var i=0;i<list.length;i++)if(!list[i].hasAttribute('tabindex'))list[i].setAttribute('tabindex','0');
+}
+function scheduleTab(){if(!tabTimer)tabTimer=setTimeout(ensureTabindex,120)}
+function init(){
+ ensureTabindex();
+ if(g.MutationObserver){
+  var mo=new MutationObserver(scheduleTab);
+  ['tvpage','radioPage','videoPage','view'].forEach(function(id){var el=doc.getElementById(id);if(el)mo.observe(el,{childList:true,subtree:true})});
+ }
+ doc.addEventListener('click',scheduleTab,true);
+ doc.addEventListener('keydown',onKey,true);
+ doc.addEventListener('pointerdown',function(){doc.body.classList.remove('remote-nav')},true);
+ doc.addEventListener('touchstart',function(){doc.body.classList.remove('remote-nav')},{capture:true,passive:true});
+ /* کلید Back سخت‌افزاری اندروید (Capacitor App) */
+ try{
+  var A=g.Capacitor&&g.Capacitor.Plugins&&g.Capacitor.Plugins.App;
+  if(A&&typeof A.addListener==='function'){
+   var r=A.addListener('backButton',function(){if(!goBack()&&typeof A.exitApp==='function')A.exitApp()});
+   if(r&&r.catch)r.catch(function(){});
+  }
+ }catch(_){}
+}
+g.NaghmeRemote={move:move,goBack:goBack,zap:zap,_pick:pick};
+if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})(typeof window!=='undefined'?window:globalThis);
