@@ -1609,3 +1609,14 @@ body.remote-nav .tvrow:focus{background:rgba(255,213,74,.14)!important}
 #tvExtPanel p{margin:0 0 6px}
 #tvExtPanel .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #tvExtPanel input{flex:1 1 200px;min-width:0;direction:ltr;min-height:36px;border:1px solid var(--s2,#444);border-radius:6px;padding:4px 8px;background:var(--bg,#111);color:var(--tx,#fff)}
+
+
+/* دکمهٔ پخش خارجی: ردیف مستقل زیر کنترل‌های شبکه */
+.tv-external-row{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-width:0;padding:4px 2px}
+.tv-external-row #tvExternal{min-height:36px;padding:0 14px;border:1px solid #6a5730;border-radius:10px;background:linear-gradient(145deg,#211d2b,#15131d);color:#f1d37b;font:600 12px Vazirmatn,Tahoma,sans-serif;white-space:nowrap}
+.tv-external-row #tvExternal:active{transform:scale(.98)}
+body.mode-tv .tv-external-row{order:4;flex:0 0 40px;min-height:40px;height:40px;padding:3px 2px;overflow:hidden}
+body.mode-tv .tv-external-row #tvExternal{height:34px;min-height:34px;padding:0 14px}
+body.mode-tv #iptvStatus{order:5}
+body.mode-tv #tvpage.iptv-split-landscape .tv-external-row{flex:0 0 36px;height:36px;min-height:36px}
+body.tv-fullscreen .tv-external-row{display:none!important}
