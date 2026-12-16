@@ -179,8 +179,8 @@ function bindIPTVScreenWakeLock(){
  ['pause','ended','error','emptied'].forEach(n=>v.addEventListener(n,()=>iptvKeepScreenAwake(false)));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(iptvOn&&v&&!v.paused&&!v.ended)iptvKeepScreenAwake(true)}else iptvKeepScreenAwake(false)});
 }
-const IPTV_IMPORTED={channels:[],localFiles:[],restored:false,restoring:null};
-function allImportedIPTV(){return [...IPTV_IMPORTED.channels,...IPTV_IMPORTED.localFiles.map(x=>x.channel).filter(Boolean)]}
+const IPTV_IMPORTED={channels:[],localFiles:[],disabled:new Set(),restored:false,restoring:null};
+function allImportedIPTV(){return [...IPTV_IMPORTED.channels.filter(c=>!IPTV_IMPORTED.disabled.has('file:'+String(c.importedFile||''))),...IPTV_IMPORTED.localFiles.filter(x=>!IPTV_IMPORTED.disabled.has('local:'+String(x.key||''))).map(x=>x.channel).filter(Boolean)]}
 function dedupeIPTVChannels(list){
  const out=[],byId=new Map(),byName=new Map();
  const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s._-]+/g,' ').trim();
@@ -206,6 +206,7 @@ async function restoreImportedIPTV(){
  if(IPTV_IMPORTED.restoring)return IPTV_IMPORTED.restoring;
  IPTV_IMPORTED.restoring=(async()=>{
   try{IPTV_IMPORTED.channels=await kvGet('iptvImportedChannels')||[]}catch(e){console.warn('iptvImportedChannels',e)}
+  try{IPTV_IMPORTED.disabled=new Set(await kvGet('iptvDisabledImports')||[])}catch(e){IPTV_IMPORTED.disabled=new Set()}
   let files=[];try{files=await kvGet('iptvLocalM3U8')||[]}catch(e){console.warn('iptvLocalM3U8',e)}
   for(const item of files){
    try{if(!item||!item.blob||typeof URL.createObjectURL!=='function')continue;
@@ -701,6 +702,7 @@ async function manageIPTVPlaylist(){
   ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
   ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['🔐 مدیریت قفل دسته‌ها و شبکه‌ها',()=>{if(window.NaghmeIPTVSecurity)window.NaghmeIPTVSecurity.openManager();else toast('بخش قفل هنوز بارگذاری نشده است.')}],
   ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
@@ -709,6 +711,18 @@ async function manageIPTVPlaylist(){
   ['🗂 شبکه‌های دستی ('+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+')',()=>manageDirectIPTVChannels()]
  ];
  if(files.length){
+  actions.push(...files.map(file=>{
+   const disabledKey=file.local?'local:'+String(file.keys[0]||''):'file:'+String(file.name||'');
+   const disabled=IPTV_IMPORTED.disabled.has(disabledKey);
+   return [(disabled?'▶️ فعال‌کردن':'⏸ غیرفعال‌کردن')+' «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{
+    if(disabled)IPTV_IMPORTED.disabled.delete(disabledKey);else IPTV_IMPORTED.disabled.add(disabledKey);
+    await kvSet('iptvDisabledImports',[...IPTV_IMPORTED.disabled]);
+    const allKeys=new Set([...IPTV_IMPORTED.channels.map(c=>c.key),...IPTV_IMPORTED.localFiles.map(x=>x.key)]);
+    IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!allKeys.has(c.key)));
+    IPTV.sig='';IPTV.chipSig='';renderIPTV();toast(disabled?'فهرست واردشده فعال شد.':'فهرست واردشده غیرفعال شد.');
+    await manageIPTVPlaylist();
+   }];
+  }));
   actions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
   actions.push(['🗑 حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
    const keys=new Set([...groups.flatMap(g=>g.keys),...locals.flatMap(g=>g.keys)]);

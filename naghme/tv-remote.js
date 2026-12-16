@@ -140,8 +140,17 @@ function goBack(){
  if(doc.body.classList.contains('tv-fullscreen')&&typeof g.NaghmeIPTVFullscreen==='function'){g.NaghmeIPTVFullscreen(false);return true}
  var ae=doc.activeElement;
  if(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&TEXT_INPUT.test(ae.type||'text')))){ae.blur();return true}
+ var legacy=doc.getElementById('naghme-settings-modal');
+ if(legacy&&legacy.style.display!=='none'&&isVisible(legacy)){legacy.style.display='none';return true}
+ var visibleOverlay=doc.querySelector('[data-back-close][aria-hidden="false"],.modal.show,.overlay.show,.sheet.show');
+ if(visibleOverlay){var closer=visibleOverlay.querySelector('[data-close],.close,.btn-close');if(closer)closer.click();else visibleOverlay.hidden=true;return true}
  var mode=g.NaghmeMode&&g.NaghmeMode.current;
- if(mode&&mode!=='home'){var b=doc.getElementById('modeBack');if(b&&isVisible(b)){b.click();return true}}
+ if(mode&&mode!=='home'){
+  var b=doc.getElementById('modeBack');
+  if(b&&isVisible(b))b.click();
+  else if(g.NaghmeMode&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();
+  return true;
+ }
  return false;
 }
 function dirOf(e){
@@ -233,7 +242,7 @@ function init(){
  try{
   var A=g.Capacitor&&g.Capacitor.Plugins&&g.Capacitor.Plugins.App;
   if(A&&typeof A.addListener==='function'){
-   var r=A.addListener('backButton',function(){if(!goBack()&&typeof A.exitApp==='function')A.exitApp()});
+   var r=A.addListener('backButton',function(){if(!goBack()){if(g.NaghmeMode&&g.NaghmeMode.current!=='home'&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();else if(typeof A.exitApp==='function')A.exitApp()}});
    if(r&&r.catch)r.catch(function(){});
   }
  }catch(_){}
