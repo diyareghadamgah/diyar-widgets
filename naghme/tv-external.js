@@ -125,4 +125,4 @@ function init(){
 }
 g.NaghmeExternal={open:openExternal};
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})(typeof window!=='undefined'?window:globalThis);
+})(window);
