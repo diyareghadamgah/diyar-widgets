@@ -1599,7 +1599,7 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
 
 
 /* IPTV settings dialog: grouped actions and one predictable close control */
-#dlg.iptv-settings-dialog{width:min(94vw,560px);max-height:min(88vh,760px);padding:0;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
+#dlg.iptv-settings-dialog{width:94vw;max-width:560px;max-height:88vh;padding:0;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
 #dlg.iptv-settings-dialog[open]{display:flex}
 #dlg.iptv-settings-dialog .iptv-settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--s2);flex:none}
 #dlg.iptv-settings-dialog .iptv-settings-head h3{margin:0 0 6px;color:var(--tx);font-size:17px}
