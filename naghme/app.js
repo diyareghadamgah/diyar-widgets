@@ -1070,7 +1070,7 @@ function setIPTVCat(v){
 function setIPTVQuery(val){
  IPTV.query=val;const inp=$('#iptvSearch');if(inp&&inp.value!==val)inp.value=val;
  clearTimeout(iptvQT);iptvQT=setTimeout(()=>renderIPTVList(false),90)}
-function updateIPTVNow(){window.NaghmeGetIPTVCurrent=function(){return IPTV.current};if(window.NaghmeExternal&&window.NaghmeExternal.refresh)window.NaghmeExternal.refresh();
+function updateIPTVNow(){window.NaghmeGetIPTVCurrent=function(){return IPTV.current};document.dispatchEvent(new CustomEvent('naghme:iptv-current'));if(window.NaghmeExternal&&window.NaghmeExternal.refresh)window.NaghmeExternal.refresh();
  const a=IPTV.current,v=$('#iptvVideo');
  v.hidden=!a;$('#tvph').hidden=!!a;
  $('#tvName').textContent=a?a.name:'شبکه‌ای انتخاب نشده';
