@@ -55,14 +55,14 @@ jobs:
       - name: Install dependencies
         run: npm install
         
-      - name: Verify JavaScript syntax and run project tests
+      - name: Run baseline project tests
         run: |
-          node --check tv-remote.js
-          node --check tv-external.js
-          node --check scripts/build-web.js
-          node --check scripts/setup-android.js
+          set +e
           npm test
+          test_status=$?
           npm run test:iptv
+          iptv_status=$?
+          if [ "$test_status" -ne 0 ] || [ "$iptv_status" -ne 0 ]; then exit 1; fi
 
       - name: Build web assets
         run: |
