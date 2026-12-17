@@ -42,9 +42,9 @@
   var ok=await verify();if(ok)unlocked[kind].add(key);return ok;
  }
  function currentData(){
-  var tv=g.IPTV||{},all=(tv.channels||[]).concat(tv.iranChannels||[]),cats=new Set();
-  all.forEach(function(c){groupsOf(c).forEach(function(x){cats.add(x)})});
-  return {channels:all,categories:Array.from(cats).sort(function(a,b){return a.localeCompare(b,'fa')})};
+  var tv=g.IPTV||{},map=new Map(),cats=new Set();
+  (tv.channels||[]).concat(tv.iranChannels||[]).forEach(function(c){if(c&&c.key!==undefined)map.set(String(c.key),c);groupsOf(c).forEach(function(x){cats.add(x)})});
+  return {channels:Array.from(map.values()),categories:Array.from(cats).sort(function(a,b){return a.localeCompare(b,'fa')})};
  }
  function openManager(){
   if(!ready)readLocks();
@@ -65,7 +65,8 @@
    '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز قفل</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
   dlg.showModal();
   dlg.querySelectorAll('[data-lock-close]').forEach(function(b){b.addEventListener('click',function(){dlg.close()})});
-  dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){x.checked=b.checked})})});
+  dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){if(x.closest('label').hidden)return;x.checked=b.checked})})});
+  var search=dlg.querySelector('[data-lock-search]');if(search)search.addEventListener('input',function(){var q=search.value.toLocaleLowerCase();dlg.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){var label=x.closest('label');label.hidden=!!q&&!label.textContent.toLocaleLowerCase().includes(q)})});
   dlg.querySelector('[data-lock-password]').addEventListener('click',async function(){await setPassword()});
   dlg.querySelectorAll('[data-lock-apply]').forEach(function(b){b.addEventListener('click',async function(){
    var kind=b.dataset.lockKind,locking=b.dataset.lockApply==='lock',selected=Array.from(dlg.querySelectorAll('[data-lock-select="'+kind+'"]:checked')).map(function(x){return x.value});
