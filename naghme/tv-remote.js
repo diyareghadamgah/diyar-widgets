@@ -151,6 +151,12 @@ function goBack(){
   else if(g.NaghmeMode&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();
   return true;
  }
+ /* در حالت IPTV هرگز اجازه نده Back بدون مدیریت به خروج پیش‌فرض اندروید برسد. */
+ if(tvVisible()){
+  if(g.NaghmeMode&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();
+  else{var home=doc.querySelector('[data-mode="home"],#modeBack');if(home)home.click()}
+  return true;
+ }
  return false;
 }
 function dirOf(e){
@@ -242,7 +248,7 @@ function init(){
  try{
   var A=g.Capacitor&&g.Capacitor.Plugins&&g.Capacitor.Plugins.App;
   if(A&&typeof A.addListener==='function'){
-   var r=A.addListener('backButton',function(){if(!goBack()){if(g.NaghmeMode&&g.NaghmeMode.current!=='home'&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();else if(typeof A.exitApp==='function')A.exitApp()}});
+   var r=A.addListener('backButton',function(){if(goBack())return;if(tvVisible())return;if(g.NaghmeMode&&g.NaghmeMode.current!=='home'&&typeof g.NaghmeMode.home==='function')g.NaghmeMode.home();else if(typeof A.exitApp==='function')A.exitApp()});
    if(r&&r.catch)r.catch(function(){});
   }
  }catch(_){}

@@ -2,6 +2,8 @@
  'use strict';
  var PASS_KEY='naghme-iptv-lock-pass-v1',LOCK_KEY='naghme-iptv-locks-v1';
  var locks={categories:[],channels:[]},ready=false;
+ var unlocked={categories:new Set(),channels:new Set()};
+ var doc=g.document;
  function readLocks(){try{var x=JSON.parse(localStorage.getItem(LOCK_KEY)||'{}');locks={categories:Array.isArray(x.categories)?x.categories:[],channels:Array.isArray(x.channels)?x.channels:[]}}catch(_){locks={categories:[],channels:[]}}ready=true}
  function saveLocks(){try{localStorage.setItem(LOCK_KEY,JSON.stringify(locks))}catch(_){}}
  function getPass(){try{return JSON.parse(localStorage.getItem(PASS_KEY)||'null')}catch(_){return null}}
@@ -19,32 +21,70 @@
   var value=g.prompt('برای دسترسی به این بخش، رمز IPTV را وارد کنید:');if(value===null)return false;
   try{var ok=await hash(value,p.salt)===p.hash;if(!ok)g.alert('رمز واردشده صحیح نیست.');return ok}catch(e){g.alert(e.message||'بررسی رمز ناموفق بود.');return false}
  }
- async function toggle(kind,key,label){
-  if(!key){g.alert(kind==='categories'?'ابتدا یک دسته‌بندی را انتخاب کنید.':'ابتدا یک کانال را انتخاب کنید.');return}
-  var arr=locks[kind],i=arr.indexOf(key);
-  if(i>=0){if(!await verify())return;arr.splice(i,1);saveLocks();g.alert(label+' از حالت قفل خارج شد.');}
-  else{if(!getPass()&&!await setPassword())return;arr.push(key);saveLocks();g.alert(label+' قفل شد.');}
- }
- async function openManager(){
+ function groupsOf(c){var a=Array.isArray(c&&c.groups)?c.groups:String(c&&c.group||'').split(';');return a.map(function(x){return String(x||'').trim()}).filter(Boolean)}
+ function channelName(c){return String(c&&c.name||c&&c.key||'شبکه')}
+ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function filterChannels(list){
   if(!ready)readLocks();
-  var tv=g.IPTV||{},cat=String(tv.category||''),channel=tv.current;
-  var choice=g.prompt('مدیریت قفل IPTV\n۱: قفل/بازکردن دستهٔ انتخاب‌شده\n۲: قفل/بازکردن کانال در حال پخش\n۳: تغییر رمز قفل\n\nشمارهٔ گزینه را وارد کنید:','1');
-  if(choice===null)return;
-  if(choice==='1'){if(cat==='همه'||cat==='موردعلاقه‌ها'){g.alert('ابتدا دسته‌بندی موردنظر را انتخاب کنید.');return}await toggle('categories',cat,'دستهٔ «'+cat+'»')}
-  else if(choice==='2'){if(!channel){g.alert('ابتدا یک کانال را انتخاب و پخش کنید.');return}await toggle('channels',String(channel.key||''),'کانال «'+String(channel.name||'')+'»')}
-  else if(choice==='3')await setPassword();
+  return (list||[]).filter(function(c){
+   var key=String(c&&c.key||'');
+   if(locks.channels.includes(key)&&!unlocked.channels.has(key))return false;
+   var gs=groupsOf(c);
+   for(var i=0;i<gs.length;i++)if(locks.categories.includes(gs[i])&&!unlocked.categories.has(gs[i]))return false;
+   return true;
+  });
  }
  async function allow(kind,key){
   if(!ready)readLocks();
+  key=String(key||'');
   if(!locks[kind].includes(key))return true;
-  return verify();
+  if(unlocked[kind].has(key))return true;
+  var ok=await verify();if(ok)unlocked[kind].add(key);return ok;
  }
- document.addEventListener('click',function(e){
+ function currentData(){
+  var tv=g.IPTV||{},all=(tv.channels||[]).concat(tv.iranChannels||[]),cats=new Set();
+  all.forEach(function(c){groupsOf(c).forEach(function(x){cats.add(x)})});
+  return {channels:all,categories:Array.from(cats).sort(function(a,b){return a.localeCompare(b,'fa')})};
+ }
+ function openManager(){
+  if(!ready)readLocks();
+  var dlg=doc.getElementById('dlg');if(!dlg){g.alert('پنجرهٔ مدیریت در دسترس نیست.');return}
+  var data=currentData();
+  function rows(kind,items){
+   return items.map(function(item){
+    var key=kind==='categories'?item:String(item.key||''),label=kind==='categories'?item:channelName(item),extra=kind==='channels'?' <small>— '+esc(groupsOf(item).join('، ')||'بدون دسته')+'</small>':'';
+    var locked=locks[kind].includes(key);
+    return '<label class="iptv-lock-row"><input type="checkbox" data-lock-select="'+kind+'" value="'+esc(key)+'"><span>'+esc(label)+extra+'</span><b>'+(locked?'🔒 قفل':'🔓 آزاد')+'</b></label>';
+   }).join('');
+  }
+  dlg.className='tv-settings-dialog iptv-lock-manager';
+  dlg.innerHTML='<header class="tv-settings-head"><div><h3>مدیریت گروهی قفل‌ها</h3><p class="d">چند دسته یا کانال را انتخاب کنید و یک‌جا قفل یا باز کنید.</p></div><button type="button" data-lock-close aria-label="بستن">✕</button></header>'+
+   '<section class="iptv-lock-section"><h4>دسته‌ها ('+data.categories.length+')</h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="categories"> انتخاب همهٔ دسته‌ها</label><span>موارد قفل‌شده با 🔒 مشخص‌اند</span></div><div class="iptv-lock-list">'+(rows('categories',data.categories)||'<p>دسته‌ای موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="categories">🔒 قفل دسته‌های انتخاب‌شده</button><button type="button" data-lock-apply="unlock" data-lock-kind="categories">🔓 بازکردن قفل انتخاب‌شده‌ها</button></div></section>'+
+   '<section class="iptv-lock-section"><h4>کانال‌ها ('+data.channels.length+')</h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ کانال‌ها</label><span>برای انتخاب سریع‌تر از جست‌وجوی مرورگر استفاده کنید.</span></div><div class="iptv-lock-list iptv-lock-channel-list">'+(rows('channels',data.channels)||'<p>کانالی موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل کانال‌های انتخاب‌شده</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل انتخاب‌شده‌ها</button></div></section>'+
+   '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز قفل</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
+  dlg.showModal();
+  dlg.querySelectorAll('[data-lock-close]').forEach(function(b){b.addEventListener('click',function(){dlg.close()})});
+  dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){x.checked=b.checked})})});
+  dlg.querySelector('[data-lock-password]').addEventListener('click',async function(){await setPassword()});
+  dlg.querySelectorAll('[data-lock-apply]').forEach(function(b){b.addEventListener('click',async function(){
+   var kind=b.dataset.lockKind,locking=b.dataset.lockApply==='lock',selected=Array.from(dlg.querySelectorAll('[data-lock-select="'+kind+'"]:checked')).map(function(x){return x.value});
+   if(!selected.length){g.alert('ابتدا حداقل یک مورد را انتخاب کنید.');return}
+   var changed=selected.filter(function(k){return locking?!locks[kind].includes(k):locks[kind].includes(k)});
+   if(!changed.length){g.alert(locking?'همهٔ موارد انتخاب‌شده از قبل قفل هستند.':'مورد قفل‌شده‌ای در انتخاب شما وجود ندارد.');return}
+   if(locking){if(!getPass()&&!await setPassword())return}
+   else if(!await verify())return;
+   changed.forEach(function(k){var i=locks[kind].indexOf(k);if(locking){if(i<0)locks[kind].push(k);unlocked[kind].delete(k)}else{if(i>=0)locks[kind].splice(i,1);unlocked[kind].delete(k)}});
+   saveLocks();g.alert(changed.length+' مورد '+(locking?'قفل شد.':'از قفل خارج شد.'));
+   openManager();
+  })});
+  var first=dlg.querySelector('[data-lock-select]');if(first)first.focus();
+ }
+ doc.addEventListener('click',function(e){
   var cat=e.target&&e.target.closest&&e.target.closest('[data-a="iptvcat"]');
   if(cat){var key=String(cat.getAttribute('data-v')||'');if(!locks.categories.includes(key))return;e.preventDefault();e.stopImmediatePropagation();allow('categories',key).then(function(ok){if(ok&&g.setIPTVCat)g.setIPTVCat(key)});return}
   var row=e.target&&e.target.closest&&e.target.closest('[data-a="iptvplay"]');
   if(row&&!(e.target.closest&&e.target.closest('button'))){var key=String(row.getAttribute('data-v')||'');if(!locks.channels.includes(key))return;e.preventDefault();e.stopImmediatePropagation();allow('channels',key).then(function(ok){if(ok&&g.playIPTV)g.playIPTV(key)})}
  },true);
  readLocks();
- g.NaghmeIPTVSecurity={openManager:openManager,allow:allow};
+ g.NaghmeIPTVSecurity={openManager:openManager,allow:allow,filterChannels:filterChannels,isLocked:function(kind,key){return locks[kind].includes(String(key||''))}};
 })(window);
