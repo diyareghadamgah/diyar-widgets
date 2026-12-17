@@ -1,11 +1,11 @@
 (function(g){
  'use strict';
  var PASS_KEY='naghme-iptv-lock-pass-v1',LOCK_KEY='naghme-iptv-locks-v1';
- var locks={categories:[],channels:[]},ready=false;
+ var locks={categories:[],channels:[]},lockSet={categories:new Set(),channels:new Set()},ready=false;
  var unlocked={categories:new Set(),channels:new Set()};
  var doc=g.document;
  function readLocks(){try{var x=JSON.parse(localStorage.getItem(LOCK_KEY)||'{}');locks={categories:Array.isArray(x.categories)?x.categories:[],channels:Array.isArray(x.channels)?x.channels:[]}}catch(_){locks={categories:[],channels:[]}}ready=true}
- function saveLocks(){try{localStorage.setItem(LOCK_KEY,JSON.stringify(locks))}catch(_){}}
+ function saveLocks(){try{localStorage.setItem(LOCK_KEY,JSON.stringify(locks));lockSet.categories=new Set(locks.categories);lockSet.channels=new Set(locks.channels)}catch(_){}}
  function getPass(){try{return JSON.parse(localStorage.getItem(PASS_KEY)||'null')}catch(_){return null}}
  function hex(a){return Array.prototype.map.call(new Uint8Array(a),function(x){return x.toString(16).padStart(2,'0')}).join('')}
  function salt(){var a=new Uint8Array(16);g.crypto.getRandomValues(a);return hex(a)}
@@ -28,16 +28,16 @@
   if(!ready)readLocks();
   return (list||[]).filter(function(c){
    var key=String(c&&c.key||'');
-   if(locks.channels.includes(key)&&!unlocked.channels.has(key))return false;
+   if(lockSet.channels.has(key)&&!unlocked.channels.has(key))return false;
    var gs=groupsOf(c);
-   for(var i=0;i<gs.length;i++)if(locks.categories.includes(gs[i])&&!unlocked.categories.has(gs[i]))return false;
+   for(var i=0;i<gs.length;i++)if(lockSet.categories.has(gs[i])&&!unlocked.categories.has(gs[i]))return false;
    return true;
   });
  }
  async function allow(kind,key){
   if(!ready)readLocks();
   key=String(key||'');
-  if(!locks[kind].includes(key))return true;
+  if(!lockSet[kind].has(key))return true;
   if(unlocked[kind].has(key))return true;
   var ok=await verify();if(ok)unlocked[kind].add(key);return ok;
  }

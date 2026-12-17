@@ -2,7 +2,7 @@
    Increase VERSION when publishing a later web release.
 */
 'use strict';
-const VERSION = 'naghme-v3.1.1-playlist-lock-back-v1';
+const VERSION = 'naghme-v3.3.0-lock-merged';
 const SHELL = [
   './','index.html','style.css','app.js','tags.js','platform.js','folder-shortcuts.js','hls.min.js',
   'manifest.json','icon-192.png','icon-512.png','icon-maskable-512.png','favicon.png',
