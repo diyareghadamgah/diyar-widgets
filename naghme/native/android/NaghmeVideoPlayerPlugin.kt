@@ -136,7 +136,7 @@ class NaghmeVideoPlayerPlugin : Plugin() {
     }
 
 
-    /** باز کردن جریان با برنامهٔ دیگر از منوی انتخاب اندروید. */
+    /** باز کردن جریان با برنامهٔ دیگر (VLC، MX Player و…) از طریق منوی انتخاب اندروید. */
     @PluginMethod
     fun openExternal(call: PluginCall) {
         val url = call.getString("url")?.trim().orEmpty()
@@ -154,7 +154,8 @@ class NaghmeVideoPlayerPlugin : Plugin() {
                     putExtra("title", title)
                     if (ua.isNotEmpty()) putExtra("headers", arrayOf("User-Agent", ua))
                 }
-                act.startActivity(Intent.createChooser(view, "باز کردن با…"))
+                val chooser = Intent.createChooser(view, "باز کردن با…")
+                act.startActivity(chooser)
                 call.resolve()
             } catch (_: ActivityNotFoundException) {
                 call.reject("no_app")
@@ -521,8 +522,12 @@ class NaghmeVideoPlayerPlugin : Plugin() {
                 rightMargin = margin
                 topMargin = margin
             })
+            button.requestFocus()
             iptvChannelMenuButton = button
-        } else iptvChannelMenuButton?.visibility = View.VISIBLE
+        } else {
+            iptvChannelMenuButton?.visibility = View.VISIBLE
+            iptvChannelMenuButton?.requestFocus()
+        }
 
         if (iptvChannelMenuPanel == null) {
             val panel = LinearLayout(act).apply {

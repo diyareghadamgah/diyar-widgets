@@ -179,8 +179,8 @@ function bindIPTVScreenWakeLock(){
  ['pause','ended','error','emptied'].forEach(n=>v.addEventListener(n,()=>iptvKeepScreenAwake(false)));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(iptvOn&&v&&!v.paused&&!v.ended)iptvKeepScreenAwake(true)}else iptvKeepScreenAwake(false)});
 }
-const IPTV_IMPORTED={channels:[],localFiles:[],restored:false,restoring:null};
-function allImportedIPTV(){return [...IPTV_IMPORTED.channels,...IPTV_IMPORTED.localFiles.map(x=>x.channel).filter(Boolean)]}
+const IPTV_IMPORTED={channels:[],localFiles:[],disabled:new Set(),restored:false,restoring:null};
+function allImportedIPTV(){return [...IPTV_IMPORTED.channels.filter(c=>!IPTV_IMPORTED.disabled.has('file:'+String(c.importedFile||''))),...IPTV_IMPORTED.localFiles.filter(x=>!IPTV_IMPORTED.disabled.has('local:'+String(x.key||''))).map(x=>x.channel).filter(Boolean)]}
 function dedupeIPTVChannels(list){
  const out=[],byId=new Map(),byName=new Map();
  const norm=v=>String(v||'').toLocaleLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s._-]+/g,' ').trim();
@@ -206,6 +206,7 @@ async function restoreImportedIPTV(){
  if(IPTV_IMPORTED.restoring)return IPTV_IMPORTED.restoring;
  IPTV_IMPORTED.restoring=(async()=>{
   try{IPTV_IMPORTED.channels=await kvGet('iptvImportedChannels')||[]}catch(e){console.warn('iptvImportedChannels',e)}
+  try{IPTV_IMPORTED.disabled=new Set(await kvGet('iptvDisabledImports')||[])}catch(e){IPTV_IMPORTED.disabled=new Set()}
   let files=[];try{files=await kvGet('iptvLocalM3U8')||[]}catch(e){console.warn('iptvLocalM3U8',e)}
   for(const item of files){
    try{if(!item||!item.blob||typeof URL.createObjectURL!=='function')continue;
@@ -519,7 +520,7 @@ async function manageImportedIPTVFiles(){
  const locals=IPTV_IMPORTED.localFiles.map(x=>({name:x.name||'رسانهٔ محلی',keys:[x.key],local:true}));
  const files=[...groups,...locals];
  const actions=[
-  ['＋ افزودن فایل فهرست یا رسانه از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['📂 افزودن دائمی فایل فهرست یا رسانه از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['📄 فهرست پیش‌فرض نغمه (آنلاین)',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)]
  ];
  if(files.length){
@@ -711,11 +712,12 @@ async function manageIPTVPlaylist(){
   ['🌐 دریافت شبکه‌های مکمل (اختیاری)',()=>loadIPTVCommunitySources().then(n=>toast(fa(n)+' شبکه از منابع مکمل دریافت شد.')).catch(e=>toast('بارگذاری منابع مکمل ناموفق بود.'))],
   ['🧪 آزمایش موقت لینک یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
-  ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}]
- ];
- const listActions=[
-  ['↩ بازگشت به فهرست پیش‌فرض نغمه',()=>setIPTVPlaylistUrl(IPTV_DEFAULT_URL)],
-  ['📂 افزودن فایل فهرست از دستگاه',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
+  ['🔐 مدیریت قفل دسته‌ها و شبکه‌ها',()=>{if(window.NaghmeIPTVSecurity)window.NaghmeIPTVSecurity.openManager();else toast('بخش قفل هنوز بارگذاری نشده است.')}],
+  ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
+  ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
+  ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
+
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['🗂 مدیریت شبکه‌های دستی ('+fa(directCount)+')',()=>manageDirectIPTVChannels()]
  ];
@@ -724,8 +726,20 @@ async function manageIPTVPlaylist(){
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()]
  ];
  if(files.length){
-  listActions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
-  listActions.push(['🗑 حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
+  actions.push(...files.map(file=>{
+   const disabledKey=file.local?'local:'+String(file.keys[0]||''):'file:'+String(file.name||'');
+   const disabled=IPTV_IMPORTED.disabled.has(disabledKey);
+   return [(disabled?'▶️ فعال‌کردن':'⏸ غیرفعال‌کردن')+' «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{
+    if(disabled)IPTV_IMPORTED.disabled.delete(disabledKey);else IPTV_IMPORTED.disabled.add(disabledKey);
+    await kvSet('iptvDisabledImports',[...IPTV_IMPORTED.disabled]);
+    const allKeys=new Set([...IPTV_IMPORTED.channels.map(c=>c.key),...IPTV_IMPORTED.localFiles.map(x=>x.key)]);
+    IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!allKeys.has(c.key)));
+    IPTV.sig='';IPTV.chipSig='';renderIPTV();toast(disabled?'فهرست واردشده فعال شد.':'فهرست واردشده غیرفعال شد.');
+    await manageIPTVPlaylist();
+   }];
+  }));
+  actions.push(...files.map(file=>['🗑 حذف «'+file.name+'» ('+fa(file.keys.length)+' شبکه)',async()=>{await removeIPTVImportedItem(file.keys[0]);await manageIPTVPlaylist()}]));
+  actions.push(['🗑 حذف همهٔ فایل‌های واردشده ('+fa(files.length)+')',async()=>{
    const keys=new Set([...groups.flatMap(g=>g.keys),...locals.flatMap(g=>g.keys)]);
    if(!keys.size||!confirm('همهٔ '+fa(files.length)+' فایل واردشده و تمام شبکه‌های داخل آن‌ها حذف شوند؟ فهرست‌های اینترنتی، فهرست پیش‌فرض و شبکه‌های دستی حفظ می‌شوند.'))return;
    if(IPTV.current&&keys.has(IPTV.current.key)){if(window.NaghmeNativeIPTV)try{window.NaghmeNativeIPTV.hide()}catch{}iptvRelease();IPTV.current=null;IPTV.active='';}
@@ -736,12 +750,8 @@ async function manageIPTVPlaylist(){
    IPTV.channels=mergeIPTVChannels(IPTV.channels.filter(c=>!keys.has(c.key)));
    IPTV.sig='';IPTV.chipSig='';renderIPTV();toast('همهٔ فایل‌های واردشده حذف شدند.');await manageIPTVPlaylist();
   }]);
- }else listActions.push(['📂 هنوز فایل محلی وارد نشده است',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}]);
- iptvSettingsSheet('تنظیمات تلویزیون',[
-  {title:'منابع و اتصال',items:sourceActions},
-  {title:'فهرست‌ها و فایل‌ها',items:listActions},
-  {title:'منابع تکمیلی',items:extraActions}
- ],'منبع فعال: '+active+' • فایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(directCount));
+ }else actions.push(['📂 هنوز فایل محلی وارد نشده است',()=>toast('برای افزودن فایل، گزینهٔ افزودن فایل M3U / M3U8 را انتخاب کن.')]);
+ openTVSettings(actions,'منبع فعال: '+active+'\nفایل‌های واردشده: '+fa(files.length)+' • شبکه‌های دستی: '+fa(IPTV_IMPORTED.channels.filter(c=>String(c.key||'').startsWith('direct|')).length)+'\n\nفایل‌های واردشده در حافظهٔ برنامه باقی می‌مانند؛ حذف هر فایل فقط شبکه‌های متعلق به همان فایل را پاک می‌کند.');
 }
 // تشخیص نوع جریان از پسوند، پارامترهای URL یا metadata؛ برای لینک‌های امضاشده و بدون پسوند هم کاربرد دارد.
 function iptvStreamMimeType(channel){
@@ -1037,7 +1047,8 @@ async function toggleIPTVIranMode(){
 function iptvFiltered(){
  const q=iptvNorm(IPTV.query).trim(),cat=IPTV.category,fav=cat==='موردعلاقه‌ها',all=cat==='همه'||fav,country=IPTV.country;
  const source=IPTV.iranMode?IPTV.iranChannels:IPTV.channels;
- return source.filter(c=>(all||c.groups.includes(cat))&&(!fav||IPTV.favorites.includes(c.key))&&(country==='همه'||iptvCountryLabels(c).includes(country))&&(!q||c.search.includes(q)))
+ const secured=window.NaghmeIPTVSecurity&&typeof window.NaghmeIPTVSecurity.filterChannels==='function'?window.NaghmeIPTVSecurity.filterChannels(source):source;
+ return secured.filter(c=>(all||c.groups.includes(cat))&&(!fav||IPTV.favorites.includes(c.key))&&(country==='همه'||iptvCountryLabels(c).includes(country))&&(!q||c.search.includes(q)))
 }
 function iptvRowHtml(c){
  return `<div class="tvrow${IPTV.current&&c.key===IPTV.current.key?' on':''}" data-a="iptvplay" data-v="${esc(c.key)}">${c.logo?`<img src="${esc(c.logo)}" loading="lazy" onerror="this.style.display='none'">`:'<span class="tvlogo">📺</span>'}<div class="m"><b>${esc(c.name)}</b><span>${esc(iptvGroupDisplay(c.group||'سایر'))}${c.country?' • '+esc(c.country):''}</span></div><button class="ib" data-a="iptvfav" data-v="${esc(c.key)}" aria-label="علاقه‌مندی">${IPTV.favorites.includes(c.key)?'♥':'♡'}</button></div>`}
@@ -1330,8 +1341,32 @@ let vsT;function render(){const t=S.view.t,c=cur();freeURLs(new Set(c&&c.cid?['c
  if(t!=='scan'){clearTimeout(vsT);vsT=setTimeout(()=>kvSet('view',{v:S.view,filter:S.filter,sort:S.sort}),300)}}
 /* ---------- Dialogs & helpers ---------- */
 const dlg=$('#dlg');
-const sheet=(t,b,body='')=>{dlg.className='';if(dlg.open)dlg.close();dlg._t=Date.now();dlg.innerHTML=`<h3>${esc(t)}</h3>`+(body?`<p class="d" style="white-space:pre-line;margin-bottom:8px">${esc(body)}</p>`:'')+b.map((x,i)=>`<button data-k="${i}">${esc(x[0])}</button>`).join('')+'<button data-k="x" class="ghost">بستن</button>';dlg._b=b;dlg.showModal()};
-dlg.onclick=e=>{const target=e.target.closest?e.target.closest('[data-k]'):e.target;const k=target&&target.dataset&&target.dataset.k;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
+const sheet=(t,b,body='')=>{if(dlg.open)dlg.close();dlg.className='';dlg._t=Date.now();dlg.innerHTML=`<h3>${esc(t)}</h3>`+(body?`<p class="d" style="white-space:pre-line;margin-bottom:8px">${esc(body)}</p>`:'')+b.map((x,i)=>`<button data-k="${i}">${esc(x[0])}</button>`).join('')+'<button data-k="x" class="ghost">بستن</button>';dlg._b=b;dlg.showModal()};
+function openTVSettings(actions,summary){
+ if(dlg.open)dlg.close();
+ const groups=[
+  {id:'playlists',title:'فهرست‌های پخش',sub:'انتخاب منبع تلویزیون و مدیریت فهرست‌های آنلاین و فایل‌های دستگاه',items:[]},
+  {id:'sources',title:'منابع و شبکه‌های مکمل',sub:'افزودن و بررسی منابع تکمیلی و وضعیت دسترسی آن‌ها',items:[]},
+  {id:'channels',title:'مدیریت کانال‌ها',sub:'افزودن شبکه با نشانی مستقیم و مدیریت شبکه‌های دستی',items:[]},
+  {id:'security',title:'امنیت و حریم دسترسی',sub:'تنظیم رمز و کنترل دسترسی به دسته‌ها و شبکه‌ها',items:[]}
+ ];
+ actions.forEach((action,index)=>{
+  const label=String(action[0]||'');let group=groups[0];
+  if(/قفل|امنیت/.test(label))group=groups[3];
+  else if(/سلامت منابع|شبکه‌های مکمل|آزمایش موقت|EVIPTV|دسته‌های جهانی/.test(label))group=groups[1];
+  else if(/افزودن شبکه با نشانی مستقیم|شبکه‌های دستی/.test(label))group=groups[2];
+  const desc=/بازگشت به فهرست/.test(label)?'بازگرداندن فهرست اصلی و همهٔ کانال‌های پیش‌فرض نغمه':/نشانی فهرست آنلاین/.test(label)?'ثبت یا جایگزینی نشانی اینترنتی فهرست کانال‌ها':/افزودن دائمی فایل/.test(label)?'انتخاب فایل M3U از حافظه و نگهداری آن در برنامه':/آزمایش موقت/.test(label)?'بررسی یک نشانی یا فایل بدون ذخیره‌کردن آن':/سلامت منابع/.test(label)?'بررسی دسترسی و پاسخ‌گویی منابع تعریف‌شده':/قفل/.test(label)?'قفل‌گذاری دسته‌ها و کانال‌ها و تغییر رمز ورود':/غیرفعال‌کردن|فعال‌کردن/.test(label)?'تغییر وضعیت این فهرست بدون حذف اطلاعات آن':/حذف/.test(label)?'پاک‌کردن مورد انتخاب‌شده از حافظهٔ برنامه':/شبکه‌های دستی/.test(label)?'مشاهده و ویرایش شبکه‌هایی که دستی اضافه کرده‌اید':/شبکه با نشانی/.test(label)?'ثبت یک کانال با آدرس مستقیم پخش':'مدیریت و تنظیم منبع انتخاب‌شده';
+  group.items.push({label,index,desc});
+ });
+ const icons={playlists:'▤',sources:'◉',channels:'▦',security:'⌑'};
+ dlg.className='tv-settings-dialog';dlg._t=Date.now();dlg._b=actions;
+ dlg.innerHTML='<header class="tv-settings-head"><div class="tv-settings-mark">TV</div><div class="tv-settings-title"><h2>تنظیمات تلویزیون</h2><p>مدیریت حرفه‌ای فهرست‌ها، منابع و دسترسی کانال‌ها</p></div><button type="button" class="tv-settings-close" data-k="x" aria-label="بستن">×</button></header>'+
+ '<div class="tv-settings-summary"><span class="tv-settings-live"></span><div><b>وضعیت فعلی</b><p>'+esc(summary.split('\n')[0]||'آمادهٔ مدیریت تلویزیون')+'</p></div></div>'+
+ '<div class="tv-settings-body">'+groups.filter(g=>g.items.length).map(g=>'<section class="tv-settings-group" aria-labelledby="tv-settings-'+g.id+'"><div class="tv-settings-group-head"><span class="tv-settings-icon">'+icons[g.id]+'</span><div><h3 id="tv-settings-'+g.id+'">'+g.title+'</h3><p>'+g.sub+'</p></div></div><div class="tv-settings-items">'+g.items.map(item=>'<button type="button" class="tv-settings-item" data-k="'+item.index+'"><span class="tv-settings-item-copy"><b>'+esc(item.label)+'</b><small>'+esc(item.desc)+'</small></span><span class="tv-settings-chevron">‹</span></button>').join('')+'</div></section>').join('')+'</div>'+
+ '<footer class="tv-settings-footer"><span>نغمه · تنظیمات IPTV</span><button type="button" data-k="x">بازگشت</button></footer>';
+ dlg.showModal();
+}
+dlg.onclick=e=>{const button=e.target.closest&&e.target.closest('button[data-k]');const k=button?button.dataset.k:undefined;if(k===undefined){if(e.target===dlg&&Date.now()-(dlg._t||0)>500)dlg.close();return}   // کلیک دوم یک دبل‌کلیک پنجره را نمی‌بندد
  dlg.close();if(k!=='x'&&dlg._b[k])dlg._b[k][1]()};
 const savePl=()=>kvSet('pl',S.pl),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const dl=(o,n)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
@@ -1498,222 +1533,14 @@ addEventListener('offline',()=>toast('آفلاین هستید؛ همه‌ی ام
 
 
 
-// --- NAGHME_REMOTE_SUPPORT_ALL ---
-// پشتیبانی از ریموت کنترل (D-Pad) برای همه بخش‌های نغمه
-(function() {
-    'use strict';
-    
-    function getActiveSection() {
-        if (document.getElementById('iptvPage') && !document.getElementById('iptvPage').hidden) return 'tv';
-        if (document.getElementById('radioPage') && !document.getElementById('radioPage').hidden) return 'radio';
-        if (document.getElementById('videoPage') && !document.getElementById('videoPage').hidden) return 'video';
-        return 'music';
-    }
-    
-    function getFocusableItems(selector) {
-        return Array.from(document.querySelectorAll(selector)).filter(el => !el.hidden && el.offsetParent !== null);
-    }
-    
-    function moveFocus(items, direction) {
-        if (items.length === 0) return;
-        const active = document.activeElement;
-        let idx = items.indexOf(active);
-        if (idx < 0) idx = 0;
-        else {
-            idx += direction;
-            if (idx < 0) idx = 0;
-            if (idx >= items.length) idx = items.length - 1;
-        }
-        items[idx].focus();
-        items[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-    
-    function clickActive() {
-        const active = document.activeElement;
-        if (active && active !== document.body && (active.tagName === 'BUTTON' || active.tagName === 'A' || active.classList.contains('radio-station') || active.classList.contains('iptv-channel-card') || active.classList.contains('video-item'))) {
-            active.click();
-            return true;
-        }
-        return false;
-    }
-    
-    document.addEventListener('keydown', function(event) {
-        const section = getActiveSection();
-        
-        // تلویزیون (IPTV)
-        if (section === 'tv') {
-            const cards = getFocusableItems('[data-a="iptvplay"]');
-            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(cards, 1); }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(cards, -1); }
-            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
-        }
-        // رادیو
-        else if (section === 'radio') {
-            const stations = getFocusableItems('#radioStations .radio-station');
-            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(stations, 1); }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(stations, -1); }
-            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
-        }
-        // ویدیو
-        else if (section === 'video') {
-            const items = getFocusableItems('.video-item');
-            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(items, 1); }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(items, -1); }
-            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
-        }
-        // موزیک (پیش‌فرض)
-        else {
-            const items = getFocusableItems('.song-row, .card, .nav-item');
-            if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(items, 1); }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(items, -1); }
-            else if (event.key === 'Enter') { event.preventDefault(); clickActive(); }
-        }
-    });
-    
-    // اضافه کردن استایل فوکوس
-    const style = document.createElement('style');
-    style.textContent = `
-        :focus {
-            outline: 3px solid #10b981 !important;
-            outline-offset: 2px !important;
-            border-radius: 4px !important;
-        }
-        .radio-station:focus, .iptv-channel-card:focus, .video-item:focus {
-            background: rgba(16, 185, 129, 0.15) !important;
-        }
-    `;
-    document.head.appendChild(style);
-    
-    console.log('[Remote] D-Pad support loaded for all sections');
-})();
-// --- END NAGHME_REMOTE_SUPPORT_ALL ---
 
 
 
 
-// --- NAGHME_TABINDEX_FIX ---
-// اضافه کردن tabindex به همه آیتم‌های قابل فوکوس + ریموت برای همه بخش‌ها
-(function() {
-    'use strict';
-    
-    // آیتم‌های قابل فوکوس در همه بخش‌ها
-    const SELECTORS = [
-        '#radioStations .radio-station',      // رادیو
-        '#iptvResults [data-a="iptvplay"]',   // تلویزیون (کانال‌ها)
-        '#tvChips button',                    // دسته‌بندی‌های TV
-        '.video-item',                        // ویدیو
-        '.song-row',                          // آهنگ‌ها
-        '.card',                              // کارت‌ها
-        '#nav button',                        // نوار ناوبری
-        'button',                             // همه دکمه‌ها
-        'a',                                  // لینک‌ها
-        'input',                              // ورودی‌ها
-        'select'                              // انتخاب‌ها
-    ];
-    
-    function applyTabindex() {
-        SELECTORS.forEach(sel => {
-            document.querySelectorAll(sel).forEach(el => {
-                if (!el.hasAttribute('tabindex') && !el.disabled && !el.hidden) {
-                    el.setAttribute('tabindex', '0');
-                }
-            });
-        });
-    }
-    
-    // اجرا در بارگذاری اولیه
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyTabindex);
-    } else {
-        applyTabindex();
-    }
-    
-    // بعد از هر تغییر DOM دوباره اعمال کن (چون ChatGPT با render() محتوا را بازسازی می‌کند)
-    const observer = new MutationObserver(() => {
-        clearTimeout(window.__tabindexTimer);
-        window.__tabindexTimer = setTimeout(applyTabindex, 50);
-    });
-    if (document.body) {
-        observer.observe(document.body, { childList: true, subtree: true });
-    }
-    
-    // هندلر اصلی ریموت (D-Pad)
-    function getActiveSection() {
-        if (document.getElementById('tvpage') && !document.getElementById('tvpage').hidden) return 'tv';
-        if (document.getElementById('radioPage') && !document.getElementById('radioPage').hidden) return 'radio';
-        if (document.getElementById('videoPage') && !document.getElementById('videoPage').hidden) return 'video';
-        return 'music';
-    }
-    
-    function getItems(section) {
-        if (section === 'tv') return Array.from(document.querySelectorAll('#iptvResults [data-a="iptvplay"]'));
-        if (section === 'radio') return Array.from(document.querySelectorAll('#radioStations .radio-station'));
-        if (section === 'video') return Array.from(document.querySelectorAll('.video-item'));
-        return Array.from(document.querySelectorAll('.song-row, .card'));
-    }
-    
-    function moveFocus(items, direction) {
-        if (items.length === 0) return;
-        const active = document.activeElement;
-        let idx = items.indexOf(active);
-        if (idx < 0) idx = 0;
-        else {
-            idx += direction;
-            if (idx < 0) idx = 0;
-            if (idx >= items.length) idx = items.length - 1;
-        }
-        items[idx].focus();
-        items[idx].scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-    
-    document.addEventListener('keydown', function(event) {
-        applyTabindex();
-        const section = getActiveSection();
-        const items = getItems(section);
-        
-        if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            moveFocus(items, 1);
-        } else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            moveFocus(items, -1);
-        } else if (event.key === 'Enter') {
-            event.preventDefault();
-            const active = document.activeElement;
-            if (active && active !== document.body) {
-                active.click();
-            }
-        }
-    }, true);
-    
-    // استایل فوکوس
-    const style = document.createElement('style');
-    style.textContent = `
-        *:focus {
-            outline: 3px solid #10b981 !important;
-            outline-offset: 2px !important;
-            border-radius: 4px !important;
-            background: rgba(16, 185, 129, 0.15) !important;
-        }
-    `;
-    if (!document.getElementById('naghme-focus-style')) {
-        style.id = 'naghme-focus-style';
-        document.head.appendChild(style);
-    }
-    
-    console.log('[Remote] D-Pad + tabindex loaded for all sections');
-})();
-// --- END NAGHME_TABINDEX_FIX ---
 
-// --- NAGHME_REMOTE_DEBUG ---
-document.addEventListener('keydown', function(event) {
-    const debugBox = document.getElementById('iptvStatus') || document.getElementById('radioStatus');
-    if (debugBox) {
-        debugBox.textContent = 'DEBUG: key=' + event.key + ' code=' + event.keyCode + ' focus=' + (document.activeElement ? document.activeElement.tagName + '.' + document.activeElement.className : 'none');
-    }
-    console.log('[REMOTE DEBUG]', event.key, event.keyCode, document.activeElement);
-}, true);
-// --- END NAGHME_REMOTE_DEBUG ---
+
+
+
 
 
 

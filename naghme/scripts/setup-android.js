@@ -37,6 +37,10 @@ const PERMS=[
 for(const [n,line] of PERMS){if(!m.includes(n)){if(!m.includes('</manifest>')){warn.push('مانیفست قابل‌ویرایش نبود: '+n);continue}m=m.replace('</manifest>','    '+line+'\n</manifest>')}}
 if(!/android:largeHeap=/.test(m)){if(/<application\b/.test(m))m=m.replace(/<application\b/,'<application\n        android:largeHeap="true"');else warn.push('تگ application پیدا نشد (largeHeap اعمال نشد)')} if(!/android:usesCleartextTraffic=/.test(m)){if(/<application\b/.test(m))m=m.replace(/<application\b/,'<application\n        android:usesCleartextTraffic="true"');else warn.push('تگ application پیدا نشد (usesCleartextTraffic اعمال نشد)')}
 if(!m.includes('android.hardware.touchscreen')){m=m.replace('</manifest>', '    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n</manifest>');}
+/* اندروید تی‌وی: نمایش در لانچر تی‌وی (بی‌خطر برای گوشی) */
+if(!m.includes('LEANBACK_LAUNCHER')){m=m.replace(/(<category\s+android:name="android\.intent\.category\.LAUNCHER"\s*\/>)/,'$1\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />')}
+if(!m.includes('android.software.leanback')){m=m.replace('</manifest>','    <uses-feature android:name="android.software.leanback" android:required="false" />\n</manifest>')}
+
 wr(mp,m);console.log('✓ مجوزهای مانیفست (INTERNET، READ_EXTERNAL_STORAGE≤۳۲، READ_MEDIA_AUDIO) + largeHeap');
 /* ۳) Gradle */
 const vp=path.join(android,'variables.gradle');

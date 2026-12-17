@@ -2,6 +2,8 @@ package ir.diyareghadamgah.naghme;
 
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewParent;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
@@ -11,10 +13,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // پشتیبان: اگر dispatchKeyEvent جواب نداد، WebView را مستقیم فراخوانی کن
+        // فقط وقتی WebView فوکوس دارد، کلید را به آن بسپار؛ منوی بومی کانال و پلیر باید کلیدهای خود را دریافت کنند.
         try {
-            if (getBridge() != null && getBridge().getWebView() != null) {
-                if (getBridge().getWebView().dispatchKeyEvent(event)) {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            View focused = getCurrentFocus();
+            if (webView != null && (focused == null || isInsideWebView(webView, focused))) {
+                if (webView.dispatchKeyEvent(event)) {
                     return true;
                 }
             }
@@ -22,6 +26,20 @@ public class MainActivity extends BridgeActivity {
             android.util.Log.e("NaghmeMain", "onKeyDown to WebView failed", e);
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public void onBackPressed() {
+        try {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView != null) {
+                webView.evaluateJavascript("(function(){try{var R=window.NaghmeRemote,M=window.NaghmeMode;var handled=R&&typeof R.goBack==='function'&&R.goBack();if(!handled&&M&&M.current&&M.current!=='home'&&typeof M.home==='function'){M.home();return;}if(!handled&&(!M||!M.current||M.current==='home')&&window.confirm('از برنامهٔ نغمه خارج می‌شوید؟')){var A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(A&&A.exitApp)A.exitApp();}}catch(e){console.error('Back navigation failed',e);}})()", null);
+                return;
+            }
+        } catch (Exception e) {
+            android.util.Log.e("NaghmeMain", "Back navigation dispatch failed", e);
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -74,49 +92,65 @@ public class MainActivity extends BridgeActivity {
     
 
 
+    /* کلیدهای جهت‌نما و OK:
+       ۱) اگر ویوی بومی (منوی کانال، پلیر تمام‌صفحه، صفحهٔ فام) فوکوس دارد، خودش کلید را می‌گیرد.
+       ۲) وگرنه فوکوس به WebView داده می‌شود و کلید «واقعی» به آن می‌رسد.
+       ۳) فقط اگر WebView کلید را نپذیرفت (WebViewهای خیلی قدیمی)، همان کلید با کدهای استاندارد DOM شبیه‌سازی می‌شود. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
-            int keyCode = event.getKeyCode();
-            if (keyCode >= 19 && keyCode <= 23) {
-                if (getBridge() != null && getBridge().getWebView() != null) {
-                    final android.webkit.WebView wv = getBridge().getWebView();
-                    wv.setFocusable(true);
-                    wv.setFocusableInTouchMode(true);
-                    wv.requestFocus();
-
-                    String keyName = "ArrowDown";
-                    if (keyCode == 19) keyName = "ArrowUp";
-                    else if (keyCode == 21) keyName = "ArrowLeft";
-                    else if (keyCode == 22) keyName = "ArrowRight";
-                    else if (keyCode == 23) keyName = "Enter";
-
-                    final String jsKeyName = keyName;
-                    final int jsKeyCode = keyCode;
-
-                    wv.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            // استفاده از createEvent برای مرورگرهای قدیمی
-                            String js = "javascript:(function(){" +
-                                "var e = document.createEvent('Event');" +
-                                "e.initEvent('keydown', true, true);" +
-                                "e.keyCode = " + jsKeyCode + ";" +
-                                "e.which = " + jsKeyCode + ";" +
-                                "e.key = '" + jsKeyName + "';" +
-                                "e.code = '" + jsKeyName + "';" +
-                                "document.dispatchEvent(e);" +
-                                "window.dispatchEvent(e);" +
-                                "document.body.style.backgroundColor = '#003300';" + // تغییر رنگ برای تست
-                                "})()";
-                            wv.evaluateJavascript(js, null);
-                        }
-                    });
-                    return true;
-                }
-            }
+        int code = event.getKeyCode();
+        boolean dpad = code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_CENTER;
+        if (!dpad || getBridge() == null || getBridge().getWebView() == null) {
+            return super.dispatchKeyEvent(event);
         }
-        return super.dispatchKeyEvent(event);
+        final WebView wv = getBridge().getWebView();
+        View focused = getCurrentFocus();
+        if (focused != null && !isInsideWebView(wv, focused)) {
+            return super.dispatchKeyEvent(event);
+        }
+        if (!wv.hasFocus()) {
+            wv.setFocusable(true);
+            wv.setFocusableInTouchMode(true);
+            wv.requestFocus();
+        }
+        if (wv.dispatchKeyEvent(event)) {
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            injectDomKey(wv, code);
+        }
+        return true;
+    }
+
+    private static boolean isInsideWebView(View webView, View v) {
+        View cur = v;
+        while (cur != null) {
+            if (cur == webView) return true;
+            ViewParent p = cur.getParent();
+            cur = (p instanceof View) ? (View) p : null;
+        }
+        return false;
+    }
+
+    private void injectDomKey(final WebView wv, int androidCode) {
+        String key;
+        int dom;
+        switch (androidCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:    key = "ArrowUp";    dom = 38; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN:  key = "ArrowDown";  dom = 40; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT:  key = "ArrowLeft";  dom = 37; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: key = "ArrowRight"; dom = 39; break;
+            default:                          key = "Enter";      dom = 23; break; // tv-remote.js کد ۲۳ را کلیک دستی می‌کند
+        }
+        final String js = "(function(){var e=document.createEvent('Event');e.initEvent('keydown',true,true);"
+                + "e.key='" + key + "';e.keyCode=" + dom + ";e.which=" + dom + ";"
+                + "(document.activeElement||document).dispatchEvent(e);})()";
+        wv.post(new Runnable() {
+            @Override
+            public void run() {
+                wv.evaluateJavascript(js, null);
+            }
+        });
     }
 
 }
