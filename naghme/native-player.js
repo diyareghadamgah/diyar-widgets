@@ -24,6 +24,7 @@
             return this._p;
         },
         fetchText: function (url) { var p = this.get(); if (!p || !p.fetchText) return Promise.reject(new Error("native playlist fetch unavailable")); return p.fetchText({ url: url }); },
+        openExternal: function (url, title, userAgent) { var p = this.get(); if (!p || !p.openExternal) return Promise.reject(new Error('external player chooser unavailable')); return p.openExternal({ url: url, title: title || '', userAgent: userAgent || '' }); },
         openOfficialPage: function (url) { var p = this.get(); if (!p || !p.openOfficialPage) return Promise.reject(new Error('official page viewer unavailable')); return p.openOfficialPage({ url: url || 'https://www.fam.ir/channels' }); },
         closeOfficialPage: function () { var p = this.get(); return p && p.closeOfficialPage ? p.closeOfficialPage() : Promise.resolve(); },
         play: function (url) {

@@ -1597,12 +1597,30 @@ body.mode-tv .tvnow .btn-sm{border-radius:10px}
  body.mode-radio .radio-settings-panel{position:absolute!important;top:calc(100% + 8px)!important;right:0!important;z-index:99999!important;max-height:min(60dvh,520px)!important}
 }
 
-/* NAGHME NATIVE FOCUS HIGHLIGHT */
-*:focus {
-    outline: 4px solid #FFD700 !important;
-    box-shadow: 0 0 15px #FFD700 !important;
-    background-color: rgba(255, 215, 0, 0.2) !important;
-    transform: scale(1.05);
-    transition: all 0.2s ease;
-    z-index: 9999;
-}
+
+/* IPTV settings dialog: grouped actions and one predictable close control */
+#dlg.iptv-settings-dialog{width:94vw;max-width:560px;max-height:88vh;padding:0;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}
+#dlg.iptv-settings-dialog[open]{display:flex}
+#dlg.iptv-settings-dialog .iptv-settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--s2);flex:none}
+#dlg.iptv-settings-dialog .iptv-settings-head h3{margin:0 0 6px;color:var(--tx);font-size:17px}
+#dlg.iptv-settings-dialog .iptv-settings-head p{margin:0;color:var(--mu);font-size:11px;line-height:1.8}
+#dlg.iptv-settings-dialog .iptv-settings-close{width:38px;min-width:38px;height:38px;min-height:38px;margin:0;padding:0;text-align:center;border-radius:11px;color:var(--mu);background:var(--bg);flex:none}
+#dlg.iptv-settings-dialog .iptv-settings-body{overflow-y:auto;min-height:0;padding:8px 14px 14px;overscroll-behavior:contain}
+#dlg.iptv-settings-dialog .iptv-setting-group{margin:8px 0 14px}
+#dlg.iptv-settings-dialog .iptv-setting-group h4{margin:0 0 7px;padding:0 3px;color:#e8c66c;font-size:12px;font-weight:700}
+#dlg.iptv-settings-dialog .iptv-setting-group button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:43px;margin:5px 0;padding:9px 12px;text-align:right;border:1px solid var(--s2);border-radius:11px;background:var(--bg);color:var(--tx);font-size:12px;line-height:1.65}
+#dlg.iptv-settings-dialog .iptv-setting-group button:active{border-color:var(--ac);background:var(--s1)}
+#dlg.iptv-settings-dialog .iptv-setting-arrow{color:var(--mu);font-size:20px;line-height:1;flex:none}
+#dlg.iptv-settings-dialog .iptv-setting-group button.iptv-setting-danger{border-color:#a94b554d;color:#e7a0a5}
+#dlg.iptv-settings-dialog .iptv-settings-foot{flex:none;padding:9px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--s2)}
+#dlg.iptv-settings-dialog .iptv-settings-foot button{width:100%;min-height:40px;margin:0;text-align:center}
+.tv-external-row{display:flex;justify-content:flex-end;align-items:center;margin:5px 0 9px;min-height:0}
+.tv-external-row[hidden]{display:none!important}
+#tvExternal{min-height:38px;padding:7px 14px;border:1px solid #a98943;border-radius:11px;background:linear-gradient(135deg,#211b2c,#15121d);color:#f2d27b;font-weight:700;font-size:12px;white-space:nowrap}
+#tvExternal.attn{outline:2px solid #ffd54a;animation:tvExtPulse 1.2s ease-in-out infinite}
+@keyframes tvExtPulse{50%{box-shadow:0 0 0 6px rgba(255,213,74,.28)}}
+#tvExtPanel{margin:8px 0;padding:10px;border:1px solid var(--s2);border-radius:10px;background:var(--s1);font-size:12px}
+#tvExtPanel p{margin:0 0 7px;line-height:1.7;color:var(--mu)}
+#tvExtPanel .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#tvExtPanel input{flex:1 1 200px;min-width:0;direction:ltr;min-height:36px;border:1px solid var(--s2);border-radius:7px;padding:4px 8px;background:var(--bg);color:var(--tx)}
+body.mode-home .home-artwork-hotspots button:focus{outline:3px solid #ffe28a!important;outline-offset:-5px!important;background:#ffffff12!important;border-radius:14px!important}
