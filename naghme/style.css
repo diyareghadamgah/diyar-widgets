@@ -1678,3 +1678,8 @@ body.remote-nav #dlg.tv-settings-dialog :focus{outline:3px solid #ffd54a!importa
 
 #dlg.iptv-lock-manager .iptv-lock-more{align-self:center;min-width:150px;min-height:36px;margin:2px 0;padding:7px 14px;border:1px solid #8e7338;border-radius:9px;background:#282d39;color:#f0d58f;font:600 11px Vazirmatn,Tahoma,sans-serif}
 #dlg.iptv-lock-manager .iptv-lock-more[hidden]{display:none!important}
+
+#dlg.iptv-lock-manager .iptv-lock-tools select[data-lock-category]{flex:1 1 180px;min-width:150px;min-height:38px;padding:7px 10px;border:1px solid #ffffff25;border-radius:9px;background:#10131b;color:#fff;font:12px Vazirmatn,Tahoma,sans-serif;direction:rtl}
+#dlg.iptv-lock-manager .iptv-lock-tools select[data-lock-category] option{background:#10131b;color:#fff}
+#dlg.iptv-lock-manager .iptv-lock-tools input[type=search]{flex:1 1 180px}
+#dlg.iptv-lock-manager .iptv-lock-tools [data-lock-result-count]{color:#aeb4c2;font-size:10px}
