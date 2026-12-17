@@ -49,6 +49,7 @@
  function openManager(){
   if(!ready)readLocks();
   var dlg=doc.getElementById('dlg');if(!dlg){g.alert('پنجرهٔ مدیریت در دسترس نیست.');return}
+  if(dlg.open)dlg.close();
   var data=currentData();
   function rows(kind,items){
    return items.map(function(item){
