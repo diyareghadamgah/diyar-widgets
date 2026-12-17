@@ -62,16 +62,23 @@
   dlg.innerHTML='<header class="tv-settings-head iptv-lock-head"><div><h3>مدیریت گروهی قفل‌ها</h3><p>موارد دلخواه را تیک بزنید؛ سپس قفل یا باز کنید.</p></div><button type="button" data-lock-close aria-label="بستن">✕</button></header>'+
    '<div class="iptv-lock-body">'+
    '<section class="iptv-lock-section"><h4>دسته‌ها <span>('+data.categories.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="categories"> انتخاب همهٔ دسته‌ها</label><small>🔒 یعنی قفل فعال است</small></div><div class="iptv-lock-list">'+(rows('categories',data.categories)||'<p>دسته‌ای موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="categories">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="categories">🔓 بازکردن قفل</button></div></section>'+
-   '<section class="iptv-lock-section"><h4>کانال‌ها <span>('+data.channels.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ کانال‌ها</label><input type="search" data-lock-search placeholder="جست‌وجوی کانال یا دسته…" aria-label="جست‌وجوی کانال‌ها"></div><div class="iptv-lock-list iptv-lock-channel-list">'+(rows('channels',data.channels)||'<p>کانالی موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل</button></div></section></div>'+
+   '<section class="iptv-lock-section"><h4>کانال‌ها <span>('+data.channels.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ نتایج</label><input type="search" data-lock-search placeholder="جست‌وجوی کانال یا دسته…" aria-label="جست‌وجوی کانال‌ها"></div><div class="iptv-lock-list iptv-lock-channel-list" data-lock-channel-list></div><button type="button" class="iptv-lock-more" data-lock-more>نمایش ۱۰۰ کانال بعدی</button><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل</button></div></section></div>'+
    '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
   dlg.showModal();
+  var selectedChannels=new Set(),channelQuery='',channelLimit=100,channelList=dlg.querySelector('[data-lock-channel-list]'),more=dlg.querySelector('[data-lock-more]');
+  function matchingChannels(){var q=channelQuery.toLocaleLowerCase();return data.channels.filter(function(c){return !q||channelName(c).toLocaleLowerCase().includes(q)||groupsOf(c).join(' ').toLocaleLowerCase().includes(q)})}
+  function renderChannelPage(reset){if(reset)channelLimit=100;var found=matchingChannels(),slice=found.slice(0,channelLimit);channelList.innerHTML=rows('channels',slice);channelList.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){x.checked=selectedChannels.has(x.value)});more.hidden=channelLimit>=found.length;more.textContent='نمایش '+Math.min(100,found.length-channelLimit)+' کانال بعدی';var all=dlg.querySelector('[data-lock-all="channels"]');all.checked=found.length>0&&found.every(function(c){return selectedChannels.has(String(c.key||''))});}
+  renderChannelPage(true);
+  more.addEventListener('click',function(){channelLimit+=100;renderChannelPage(false)});
   dlg.addEventListener('cancel',function(e){e.preventDefault();dlg.close()},{once:true});
   dlg.querySelectorAll('[data-lock-close]').forEach(function(b){b.addEventListener('click',function(){dlg.close()})});
   dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){if(x.closest('label').hidden)return;x.checked=b.checked})})});
-  var search=dlg.querySelector('[data-lock-search]');if(search)search.addEventListener('input',function(){var q=search.value.toLocaleLowerCase();dlg.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){var label=x.closest('label');label.hidden=!!q&&!label.textContent.toLocaleLowerCase().includes(q)})});
+  var search=dlg.querySelector('[data-lock-search]');if(search)search.addEventListener('input',function(){channelQuery=search.value;renderChannelPage(true)});
+  channelList.addEventListener('change',function(e){var x=e.target.closest('[data-lock-select="channels"]');if(x){if(x.checked)selectedChannels.add(x.value);else selectedChannels.delete(x.value)}});
+  dlg.querySelector('[data-lock-all="channels"]').addEventListener('change',function(e){matchingChannels().forEach(function(c){var k=String(c.key||'');if(e.target.checked)selectedChannels.add(k);else selectedChannels.delete(k)});renderChannelPage(false)});
   dlg.querySelector('[data-lock-password]').addEventListener('click',async function(){await setPassword()});
   dlg.querySelectorAll('[data-lock-apply]').forEach(function(b){b.addEventListener('click',async function(){
-   var kind=b.dataset.lockKind,locking=b.dataset.lockApply==='lock',selected=Array.from(dlg.querySelectorAll('[data-lock-select="'+kind+'"]:checked')).map(function(x){return x.value});
+   var kind=b.dataset.lockKind,locking=b.dataset.lockApply==='lock',selected=kind==='channels'?Array.from(selectedChannels):Array.from(dlg.querySelectorAll('[data-lock-select="'+kind+'"]:checked')).map(function(x){return x.value});
    if(!selected.length){g.alert('ابتدا حداقل یک مورد را انتخاب کنید.');return}
    var changed=selected.filter(function(k){return locking?!locks[kind].includes(k):locks[kind].includes(k)});
    if(!changed.length){g.alert(locking?'همهٔ موارد انتخاب‌شده از قبل قفل هستند.':'مورد قفل‌شده‌ای در انتخاب شما وجود ندارد.');return}
@@ -82,7 +89,7 @@
    openManager();
   })});
   var first=dlg.querySelector('[data-lock-select]');if(first)first.focus();
-  dlg.querySelectorAll('[data-lock-select]').forEach(function(x){x.addEventListener('change',function(){var k=x.dataset.lockSelect,all=dlg.querySelector('[data-lock-all="'+k+'"]');if(all){var visible=Array.from(dlg.querySelectorAll('[data-lock-select="'+k+'"]')).filter(function(y){return !y.closest('label').hidden});all.checked=visible.length>0&&visible.every(function(y){return y.checked})}})});
+  dlg.querySelectorAll('[data-lock-select="categories"]').forEach(function(x){x.addEventListener('change',function(){var all=dlg.querySelector('[data-lock-all="categories"]');if(all){var list=dlg.querySelectorAll('[data-lock-select="categories"]');all.checked=Array.from(list).length>0&&Array.from(list).every(function(y){return y.checked})}})});
  }
  doc.addEventListener('click',function(e){
   var cat=e.target&&e.target.closest&&e.target.closest('[data-a="iptvcat"]');

@@ -29,6 +29,20 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onBackPressed() {
+        try {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView != null) {
+                webView.evaluateJavascript("(function(){try{var handled=window.NaghmeRemote&&window.NaghmeRemote.goBack();if(!handled&&window.confirm('از برنامهٔ نغمه خارج می‌شوید؟')){var A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(A&&A.exitApp)A.exitApp();}}catch(e){console.error('Back navigation failed',e);}})()", null);
+                return;
+            }
+        } catch (Exception e) {
+            android.util.Log.e("NaghmeMain", "Back navigation dispatch failed", e);
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     public void onCreate(Bundle savedInstanceState) {
         // مهم: ثبت پلاگین سفارشی باید «قبل از» super.onCreate باشد. Bridge داخل super.onCreate ساخته می‌شود
         // و پلاگینی که بعد از آن ثبت شود هرگز به Bridge نمی‌رسد (نتیجه: «plugin is not implemented» یا null در جاوااسکریپت).
