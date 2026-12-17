@@ -59,11 +59,13 @@
    }).join('');
   }
   dlg.className='tv-settings-dialog iptv-lock-manager';
-  dlg.innerHTML='<header class="tv-settings-head"><div><h3>مدیریت گروهی قفل‌ها</h3><p class="d">چند دسته یا کانال را انتخاب کنید و یک‌جا قفل یا باز کنید.</p></div><button type="button" data-lock-close aria-label="بستن">✕</button></header>'+
-   '<section class="iptv-lock-section"><h4>دسته‌ها ('+data.categories.length+')</h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="categories"> انتخاب همهٔ دسته‌ها</label><span>موارد قفل‌شده با 🔒 مشخص‌اند</span></div><div class="iptv-lock-list">'+(rows('categories',data.categories)||'<p>دسته‌ای موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="categories">🔒 قفل دسته‌های انتخاب‌شده</button><button type="button" data-lock-apply="unlock" data-lock-kind="categories">🔓 بازکردن قفل انتخاب‌شده‌ها</button></div></section>'+
-   '<section class="iptv-lock-section"><h4>کانال‌ها ('+data.channels.length+')</h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ کانال‌ها</label><span>برای انتخاب سریع‌تر از جست‌وجوی مرورگر استفاده کنید.</span></div><div class="iptv-lock-list iptv-lock-channel-list">'+(rows('channels',data.channels)||'<p>کانالی موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل کانال‌های انتخاب‌شده</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل انتخاب‌شده‌ها</button></div></section>'+
-   '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز قفل</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
+  dlg.innerHTML='<header class="tv-settings-head iptv-lock-head"><div><h3>مدیریت گروهی قفل‌ها</h3><p>موارد دلخواه را تیک بزنید؛ سپس قفل یا باز کنید.</p></div><button type="button" data-lock-close aria-label="بستن">✕</button></header>'+
+   '<div class="iptv-lock-body">'+
+   '<section class="iptv-lock-section"><h4>دسته‌ها <span>('+data.categories.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="categories"> انتخاب همهٔ دسته‌ها</label><small>🔒 یعنی قفل فعال است</small></div><div class="iptv-lock-list">'+(rows('categories',data.categories)||'<p>دسته‌ای موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="categories">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="categories">🔓 بازکردن قفل</button></div></section>'+
+   '<section class="iptv-lock-section"><h4>کانال‌ها <span>('+data.channels.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ کانال‌ها</label><input type="search" data-lock-search placeholder="جست‌وجوی کانال یا دسته…" aria-label="جست‌وجوی کانال‌ها"></div><div class="iptv-lock-list iptv-lock-channel-list">'+(rows('channels',data.channels)||'<p>کانالی موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل</button></div></section></div>'+
+   '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
   dlg.showModal();
+  dlg.addEventListener('cancel',function(e){e.preventDefault();dlg.close()},{once:true});
   dlg.querySelectorAll('[data-lock-close]').forEach(function(b){b.addEventListener('click',function(){dlg.close()})});
   dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){if(x.closest('label').hidden)return;x.checked=b.checked})})});
   var search=dlg.querySelector('[data-lock-search]');if(search)search.addEventListener('input',function(){var q=search.value.toLocaleLowerCase();dlg.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){var label=x.closest('label');label.hidden=!!q&&!label.textContent.toLocaleLowerCase().includes(q)})});
@@ -80,6 +82,7 @@
    openManager();
   })});
   var first=dlg.querySelector('[data-lock-select]');if(first)first.focus();
+  dlg.querySelectorAll('[data-lock-select]').forEach(function(x){x.addEventListener('change',function(){var k=x.dataset.lockSelect,all=dlg.querySelector('[data-lock-all="'+k+'"]');if(all){var visible=Array.from(dlg.querySelectorAll('[data-lock-select="'+k+'"]')).filter(function(y){return !y.closest('label').hidden});all.checked=visible.length>0&&visible.every(function(y){return y.checked})}})});
  }
  doc.addEventListener('click',function(e){
   var cat=e.target&&e.target.closest&&e.target.closest('[data-a="iptvcat"]');

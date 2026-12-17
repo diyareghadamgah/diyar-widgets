@@ -1645,3 +1645,33 @@ body.tv-fullscreen .tv-external-row{display:none!important}
 body.remote-nav #dlg.tv-settings-dialog :focus{outline:3px solid #ffd54a!important;outline-offset:2px!important}
 @media(max-width:560px){#dlg.tv-settings-dialog{width:calc(100vw - 18px);max-height:92dvh;border-radius:18px}.tv-settings-head{padding:14px}.tv-settings-mark{width:40px;height:40px;flex-basis:40px;border-radius:12px}.tv-settings-title h2{font-size:16px}.tv-settings-body{max-height:calc(92dvh - 174px);padding:6px 12px 14px}.tv-settings-summary{margin:10px 12px 2px}.tv-settings-items{grid-template-columns:1fr;gap:7px}.tv-settings-item-copy b{font-size:12px}.tv-settings-group-head p{font-size:9px}}
 @media(orientation:landscape) and (min-width:650px){#dlg.tv-settings-dialog{width:min(88vw,850px)}.tv-settings-body{max-height:calc(90dvh - 190px)}.tv-settings-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* IPTV lock manager: fixed header/footer, scrollable content and touch-safe lists */
+#dlg.iptv-lock-manager{display:flex;flex-direction:column;width:min(94vw,680px);height:min(88dvh,780px);max-height:88dvh;overflow:hidden;padding:0;box-sizing:border-box}
+#dlg.iptv-lock-manager .iptv-lock-head{flex:0 0 auto;min-height:66px;padding:12px 16px;gap:12px}
+#dlg.iptv-lock-manager .iptv-lock-head h3{margin:0;color:#f2d78e;font-size:16px;line-height:1.6}
+#dlg.iptv-lock-manager .iptv-lock-head p{margin:2px 0 0;color:#aab0bf;font-size:11px;line-height:1.6}
+#dlg.iptv-lock-manager .iptv-lock-head [data-lock-close]{flex:0 0 38px;width:38px;height:38px;min-height:38px;padding:0;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0b;color:#fff;font-size:20px}
+#dlg.iptv-lock-manager .iptv-lock-body{display:flex;flex:1 1 auto;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px 18px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#9b8145 transparent}
+#dlg.iptv-lock-manager .iptv-lock-section{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;border:1px solid #ffffff18;border-radius:14px;background:#ffffff06}
+#dlg.iptv-lock-manager .iptv-lock-section h4{display:flex;align-items:center;gap:6px;margin:0;color:#f0d58f;font-size:14px}
+#dlg.iptv-lock-manager .iptv-lock-section h4 span{color:#9da4b2;font-size:11px;font-weight:400}
+#dlg.iptv-lock-manager .iptv-lock-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#c5c8d1;font-size:11px}
+#dlg.iptv-lock-manager .iptv-lock-tools label{display:flex;align-items:center;gap:7px;min-height:34px}
+#dlg.iptv-lock-manager input[type=checkbox]{width:19px;height:19px;min-width:19px;accent-color:#d9b34b}
+#dlg.iptv-lock-manager .iptv-lock-tools input[type=search]{flex:1 1 180px;min-width:130px;min-height:38px;padding:7px 10px;border:1px solid #ffffff25;border-radius:9px;background:#10131b;color:#fff;font:12px Vazirmatn,Tahoma,sans-serif;direction:rtl}
+#dlg.iptv-lock-manager .iptv-lock-list{display:flex;flex-direction:column;gap:6px;max-height:28dvh;min-height:64px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:5px;border:1px solid #ffffff10;border-radius:10px;background:#0d1018;touch-action:pan-y;scrollbar-width:thin}
+#dlg.iptv-lock-manager .iptv-lock-channel-list{max-height:36dvh}
+#dlg.iptv-lock-manager .iptv-lock-row{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;box-sizing:border-box;margin:0;padding:7px 9px;border:1px solid #ffffff12;border-radius:9px;background:#202430;color:#f1f1f4;font-size:12px;line-height:1.6;direction:rtl;text-align:right}
+#dlg.iptv-lock-manager .iptv-lock-row[hidden]{display:none!important}
+#dlg.iptv-lock-manager .iptv-lock-row>input{flex:0 0 19px;margin:0}
+#dlg.iptv-lock-manager .iptv-lock-row>span{flex:1;min-width:0;overflow-wrap:anywhere}
+#dlg.iptv-lock-manager .iptv-lock-row small{color:#9da4b2;font-size:10px}
+#dlg.iptv-lock-manager .iptv-lock-row>b{flex:0 0 auto;color:#e5c777;font-size:10px;white-space:nowrap}
+#dlg.iptv-lock-manager .iptv-lock-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#dlg.iptv-lock-manager .iptv-lock-actions button,#dlg.iptv-lock-manager .iptv-lock-footer button{min-width:0;min-height:40px;margin:0;padding:8px;border:1px solid #8e7338;border-radius:9px;background:#d9b34b;color:#17130a;font:700 11px Vazirmatn,Tahoma,sans-serif;white-space:normal}
+#dlg.iptv-lock-manager .iptv-lock-actions button[data-lock-apply=unlock],#dlg.iptv-lock-manager .iptv-lock-footer button.ghost{border-color:#ffffff26;background:#282d39;color:#f1f1f4}
+#dlg.iptv-lock-manager .iptv-lock-footer{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #ffffff18;background:#141720}
+#dlg.iptv-lock-manager .iptv-lock-footer button{min-width:110px}
+@media(max-width:560px){#dlg.iptv-lock-manager{width:calc(100vw - 20px);height:88dvh;max-height:88dvh;border-radius:16px}#dlg.iptv-lock-manager .iptv-lock-body{padding:9px;gap:10px}#dlg.iptv-lock-manager .iptv-lock-section{padding:9px}#dlg.iptv-lock-manager .iptv-lock-list{max-height:24dvh}#dlg.iptv-lock-manager .iptv-lock-channel-list{max-height:32dvh}#dlg.iptv-lock-manager .iptv-lock-row{font-size:11px;min-height:40px}#dlg.iptv-lock-manager .iptv-lock-actions button{font-size:10px}}
