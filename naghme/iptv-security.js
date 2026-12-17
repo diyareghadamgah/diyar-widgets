@@ -41,10 +41,15 @@
   if(unlocked[kind].has(key))return true;
   var ok=await verify();if(ok)unlocked[kind].add(key);return ok;
  }
+ var dataCache=null;
  function currentData(){
-  var tv=g.IPTV||{},map=new Map(),cats=new Set();
-  (tv.channels||[]).concat(tv.iranChannels||[]).forEach(function(c){if(c&&c.key!==undefined)map.set(String(c.key),c);groupsOf(c).forEach(function(x){cats.add(x)})});
-  return {channels:Array.from(map.values()),categories:Array.from(cats).sort(function(a,b){return a.localeCompare(b,'fa')})};
+  var tv=g.IPTV||{},mainList=tv.channels||[],iranList=tv.iranChannels||[];
+  if(dataCache&&dataCache.mainList===mainList&&dataCache.iranList===iranList)return dataCache.data;
+  var map=new Map(),cats=new Set();
+  mainList.forEach(function(c){if(c&&c.key!==undefined)map.set(String(c.key),c);groupsOf(c).forEach(function(x){cats.add(x)})});
+  iranList.forEach(function(c){if(c&&c.key!==undefined)map.set(String(c.key),c);groupsOf(c).forEach(function(x){cats.add(x)})});
+  var data={channels:Array.from(map.values()),categories:Array.from(cats).sort(function(a,b){return a.localeCompare(b,'fa')})};
+  dataCache={mainList:mainList,iranList:iranList,data:data};return data;
  }
  function openManager(){
   if(!ready)readLocks();
@@ -62,18 +67,18 @@
   dlg.innerHTML='<header class="tv-settings-head iptv-lock-head"><div><h3>مدیریت گروهی قفل‌ها</h3><p>موارد دلخواه را تیک بزنید؛ سپس قفل یا باز کنید.</p></div><button type="button" data-lock-close aria-label="بستن">✕</button></header>'+
    '<div class="iptv-lock-body">'+
    '<section class="iptv-lock-section"><h4>دسته‌ها <span>('+data.categories.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="categories"> انتخاب همهٔ دسته‌ها</label><small>🔒 یعنی قفل فعال است</small></div><div class="iptv-lock-list">'+(rows('categories',data.categories)||'<p>دسته‌ای موجود نیست.</p>')+'</div><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="categories">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="categories">🔓 بازکردن قفل</button></div></section>'+
-   '<section class="iptv-lock-section"><h4>کانال‌ها <span>('+data.channels.length+')</span></h4><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ نتایج</label><input type="search" data-lock-search placeholder="جست‌وجوی کانال یا دسته…" aria-label="جست‌وجوی کانال‌ها"></div><div class="iptv-lock-list iptv-lock-channel-list" data-lock-channel-list></div><button type="button" class="iptv-lock-more" data-lock-more>نمایش ۱۰۰ کانال بعدی</button><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل</button></div></section></div>'+
+   '<section class="iptv-lock-section"><h4>دسترسی سریع به کانال‌ها <span>('+data.channels.length+')</span></h4><div class="iptv-lock-tools"><select data-lock-category aria-label="انتخاب دسته برای مشاهده کانال‌ها"><option value="">همهٔ دسته‌ها — ابتدا جست‌وجو کنید</option>'+data.categories.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('')+'</select><input type="search" data-lock-search placeholder="حداقل ۲ حرف از نام کانال…" aria-label="جست‌وجوی کانال‌ها"></div><div class="iptv-lock-tools"><label><input type="checkbox" data-lock-all="channels"> انتخاب همهٔ نتایج فعلی</label><small data-lock-result-count>برای سبک ماندن صفحه، هنوز کانالی بارگذاری نشده است.</small></div><div class="iptv-lock-list iptv-lock-channel-list" data-lock-channel-list><p>برای مشاهده، یک دسته انتخاب کنید یا نام کانال را جست‌وجو کنید.</p></div><button type="button" class="iptv-lock-more" data-lock-more hidden>نمایش کانال‌های بعدی</button><div class="iptv-lock-actions"><button type="button" data-lock-apply="lock" data-lock-kind="channels">🔒 قفل انتخاب‌شده‌ها</button><button type="button" data-lock-apply="unlock" data-lock-kind="channels">🔓 بازکردن قفل</button></div></section></div>'+
    '<footer class="iptv-lock-footer"><button type="button" data-lock-password>🔑 تغییر رمز</button><button type="button" data-lock-close class="ghost">بازگشت</button></footer>';
   dlg.showModal();
-  var selectedChannels=new Set(),channelQuery='',channelLimit=100,channelList=dlg.querySelector('[data-lock-channel-list]'),more=dlg.querySelector('[data-lock-more]');
-  function matchingChannels(){var q=channelQuery.toLocaleLowerCase();return data.channels.filter(function(c){return !q||channelName(c).toLocaleLowerCase().includes(q)||groupsOf(c).join(' ').toLocaleLowerCase().includes(q)})}
-  function renderChannelPage(reset){if(reset)channelLimit=100;var found=matchingChannels(),slice=found.slice(0,channelLimit);channelList.innerHTML=rows('channels',slice);channelList.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){x.checked=selectedChannels.has(x.value)});more.hidden=channelLimit>=found.length;more.textContent='نمایش '+Math.min(100,found.length-channelLimit)+' کانال بعدی';var all=dlg.querySelector('[data-lock-all="channels"]');all.checked=found.length>0&&found.every(function(c){return selectedChannels.has(String(c.key||''))});}
-  renderChannelPage(true);
+  var selectedChannels=new Set(),channelQuery='',channelCategory='',channelLimit=50,channelList=dlg.querySelector('[data-lock-channel-list]'),more=dlg.querySelector('[data-lock-more]'),resultCount=dlg.querySelector('[data-lock-result-count]');
+  function matchingChannels(){var q=channelQuery.toLocaleLowerCase();if(!channelCategory&&q.length<2)return [];return data.channels.filter(function(c){var gs=groupsOf(c);var catOk=!channelCategory||gs.includes(channelCategory);var qOk=!q||channelName(c).toLocaleLowerCase().includes(q)||gs.join(' ').toLocaleLowerCase().includes(q);return catOk&&qOk})}
+  function renderChannelPage(reset){if(reset)channelLimit=50;var found=matchingChannels(),slice=found.slice(0,channelLimit);channelList.innerHTML=slice.length?rows('channels',slice):'<p>'+(channelCategory||channelQuery.length>=2?'موردی پیدا نشد.':'برای مشاهده، یک دسته انتخاب کنید یا حداقل دو حرف جست‌وجو کنید.')+'</p>';channelList.querySelectorAll('[data-lock-select="channels"]').forEach(function(x){x.checked=selectedChannels.has(x.value)});more.hidden=channelLimit>=found.length;more.textContent='نمایش '+Math.min(50,found.length-channelLimit)+' کانال بعدی';resultCount.textContent=found.length?('نمایش '+slice.length+' از '+found.length+' نتیجه'):'';var all=dlg.querySelector('[data-lock-all="channels"]');all.checked=found.length>0&&found.every(function(c){return selectedChannels.has(String(c.key||''))});all.disabled=!found.length;}
+  channelList.innerHTML='<p>برای مشاهده، یک دسته انتخاب کنید یا حداقل دو حرف جست‌وجو کنید.</p>';
   more.addEventListener('click',function(){channelLimit+=100;renderChannelPage(false)});
   dlg.addEventListener('cancel',function(e){e.preventDefault();dlg.close()},{once:true});
   dlg.querySelectorAll('[data-lock-close]').forEach(function(b){b.addEventListener('click',function(){dlg.close()})});
   dlg.querySelectorAll('[data-lock-all]').forEach(function(b){b.addEventListener('change',function(){dlg.querySelectorAll('[data-lock-select="'+b.dataset.lockAll+'"]').forEach(function(x){if(x.closest('label').hidden)return;x.checked=b.checked})})});
-  var search=dlg.querySelector('[data-lock-search]');if(search)search.addEventListener('input',function(){channelQuery=search.value;renderChannelPage(true)});
+  var search=dlg.querySelector('[data-lock-search]'),categorySelect=dlg.querySelector('[data-lock-category]'),searchTimer=0;if(search)search.addEventListener('input',function(){channelQuery=search.value;clearTimeout(searchTimer);searchTimer=setTimeout(function(){renderChannelPage(true)},180)});if(categorySelect)categorySelect.addEventListener('change',function(){channelCategory=categorySelect.value;renderChannelPage(true)});
   channelList.addEventListener('change',function(e){var x=e.target.closest('[data-lock-select="channels"]');if(x){if(x.checked)selectedChannels.add(x.value);else selectedChannels.delete(x.value)}});
   dlg.querySelector('[data-lock-all="channels"]').addEventListener('change',function(e){matchingChannels().forEach(function(c){var k=String(c.key||'');if(e.target.checked)selectedChannels.add(k);else selectedChannels.delete(k)});renderChannelPage(false)});
   dlg.querySelector('[data-lock-password]').addEventListener('click',async function(){await setPassword()});
