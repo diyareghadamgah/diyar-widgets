@@ -700,6 +700,55 @@ function iptvSettingsSheet(title,groups,summary){
  dlg.innerHTML='<header class="iptv-settings-head"><div><h3>⚙ '+esc(title)+'</h3><p>'+esc(summary)+'</p></div><button type="button" data-k="x" class="iptv-settings-close" aria-label="بستن">✕</button></header><div class="iptv-settings-body">'+sections+'</div><footer class="iptv-settings-foot"><button type="button" data-k="x" class="ghost">بستن تنظیمات</button></footer>';
  dlg._b=actions;dlg.showModal();
 }
+
+// ==========================================
+// NAGHME DIRECT CHANNELS MANAGER
+// ==========================================
+async function toggleDirectChannel(key) {
+    await restoreImportedIPTV();
+    const dkey = 'direct:' + key;
+    const wasDisabled = IPTV_IMPORTED.disabled.has(dkey);
+    if (wasDisabled) {
+        IPTV_IMPORTED.disabled.delete(dkey);
+    } else {
+        IPTV_IMPORTED.disabled.add(dkey);
+    }
+    await kvSet('iptvDisabledImports', [...IPTV_IMPORTED.disabled]);
+    IPTV.channels = IPTV.channels.filter(c => c.key !== key);
+    if (wasDisabled) {
+        const channel = IPTV_IMPORTED.channels.find(c => c.key === key);
+        if (channel) {
+            IPTV.channels = mergeIPTVChannels([...IPTV.channels, channel]);
+        }
+    }
+    IPTV.sig = ''; IPTV.chipSig = '';
+    renderIPTV();
+    toast(wasDisabled ? 'شبکه فعال شد.' : 'شبکه غیرفعال شد.');
+}
+
+async function manageDirectChannels() {
+    await restoreImportedIPTV();
+    const directs = IPTV_IMPORTED.channels.filter(c => String(c.key || '').startsWith('direct|'));
+    if (!directs.length) {
+        toast('شبکه دستی اضافه نشده است. از «افزودن شبکه با نشانی مستقیم» استفاده کنید.');
+        return;
+    }
+    const actions = directs.map(ch => {
+        const dkey = 'direct:' + ch.key;
+        const isDisabled = IPTV_IMPORTED.disabled.has(dkey);
+        const nm = ch.name || 'شبکه';
+        return [
+            (isDisabled ? '▶️ فعال‌کردن' : '⏸ غیرفعال‌کردن') + ' «' + nm + '»',
+            async () => {
+                await toggleDirectChannel(ch.key);
+                await manageDirectChannels();
+            }
+        ];
+    });
+    actions.push(['🔙 بازگشت', () => {}]);
+    sheet('شبکه‌های دستی (' + fa(directs.length) + ')', actions, 'شبکه‌های اضافه‌شده با نشانی مستقیم. غیرفعال‌سازی موقتی است.');
+}
+
 async function manageIPTVPlaylist(){
  await restoreImportedIPTV();try{IPTV.extraUrls=await kvGet('iptvExtraUrls')||[]}catch{IPTV.extraUrls=[]}
  const groups=[...new Map(IPTV_IMPORTED.channels.filter(c=>c.importedFile).map(c=>[c.importedFile,{name:c.importedFile,keys:[]}])).values()];
@@ -720,7 +769,8 @@ async function manageIPTVPlaylist(){
 
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
   ['🗂 مدیریت شبکه‌های دستی ('+fa(directCount)+')',()=>manageDirectIPTVChannels()]
- ];
+ 
+    ['📁 مدیریت شبکه‌های دستی (' + fa(directCount) + ')', () => manageDirectChannels()],];
   const actions=[...sourceActions];
  const extraActions=[
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
