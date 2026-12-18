@@ -4,7 +4,7 @@
  var locks={categories:[],channels:[]},lockSet={categories:new Set(),channels:new Set()},ready=false;
  var unlocked={categories:new Set(),channels:new Set()};
  var doc=g.document;
- function readLocks(){try{var x=JSON.parse(localStorage.getItem(LOCK_KEY)||'{}');locks={categories:Array.isArray(x.categories)?x.categories:[],channels:Array.isArray(x.channels)?x.channels:[]}}catch(_){locks={categories:[],channels:[]}}ready=true}
+ function readLocks(){try{var x=JSON.parse(localStorage.getItem(LOCK_KEY)||'{}');locks={categories:Array.isArray(x.categories)?x.categories:[],channels:Array.isArray(x.channels)?x.channels:[]}}catch(_){locks={categories:[],channels:[]}}lockSet.categories=new Set(locks.categories);lockSet.channels=new Set(locks.channels);ready=true}
  function saveLocks(){try{localStorage.setItem(LOCK_KEY,JSON.stringify(locks));lockSet.categories=new Set(locks.categories);lockSet.channels=new Set(locks.channels)}catch(_){}}
  function getPass(){try{return JSON.parse(localStorage.getItem(PASS_KEY)||'null')}catch(_){return null}}
  function hex(a){return Array.prototype.map.call(new Uint8Array(a),function(x){return x.toString(16).padStart(2,'0')}).join('')}
