@@ -768,7 +768,6 @@ async function manageIPTVPlaylist(){
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
 
   ['📺 افزودن شبکه با نشانی مستقیم',()=>addIPTVDirectChannel()],
-  ['🗂 مدیریت شبکه‌های دستی ('+fa(directCount)+')',()=>manageDirectIPTVChannels()]
  
     ['📁 مدیریت شبکه‌های دستی (' + fa(directCount) + ')', () => manageDirectChannels()],];
   const actions=[...sourceActions];
