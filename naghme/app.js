@@ -763,7 +763,20 @@ async function manageIPTVPlaylist(){
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
   ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['🔐 مدیریت قفل دسته‌ها و شبکه‌ها',()=>{if(window.NaghmeIPTVSecurity)window.NaghmeIPTVSecurity.openManager();else toast('بخش قفل هنوز بارگذاری نشده است.')}],
-  ['🗑 غیرفعال‌کردن موقت فهرست اینترنتی فعلی',()=>{if(!IPTV.url)return toast('فهرست اینترنتی فعالی وجود ندارد.');if(confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ فایل‌ها و شبکه‌های واردشده باقی می‌مانند.'))setIPTVPlaylistUrl('')}],
+  ...(IPTV.url ? [
+    ['⏸ غیرفعال‌کردن موقت فهرست اینترنتی فعلی', async () => {
+      if (!confirm('فهرست اینترنتی فعلی موقتاً غیرفعال شود؟ آدرس حفظ می‌شود و برای فعال‌سازی مجدد نیازی به وارد کردن مجدد نیست.')) return;
+      await kvSet('iptvSavedUrl', IPTV.url);
+      setIPTVPlaylistUrl('');
+    }]
+  ] : (await kvGet('iptvSavedUrl').catch(() => '') ? [
+    ['▶️ فعال‌کردن فهرست اینترنتی ذخیره‌شده', async () => {
+      const saved = await kvGet('iptvSavedUrl').catch(() => '');
+      if (!saved) return;
+      setIPTVPlaylistUrl(saved);
+      await kvSet('iptvSavedUrl', '');
+    }]
+  ] : [])),
   ['🌍 '+(IPTV.extraUrls.some(x=>x.url===IPTV_EV_URL)?'غیرفعال‌کردن':'افزودن')+' فهرست EVIPTV جهانی',()=>toggleIPTVExtraSource()],
   ['🎬 '+(IPTV_GLOBAL_CATEGORY_SOURCES.every(source=>IPTV.extraUrls.some(x=>x.url===source.url))?'غیرفعال‌کردن':'افزودن')+' دسته‌های جهانی ورزش، فیلم و خبر',()=>toggleIPTVGlobalCategorySources()],
 
