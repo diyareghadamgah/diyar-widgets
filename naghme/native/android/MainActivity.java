@@ -33,7 +33,7 @@ public class MainActivity extends BridgeActivity {
         try {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
             if (webView != null) {
-                webView.evaluateJavascript("(function(){try{var R=window.NaghmeRemote,M=window.NaghmeMode;var handled=R&&typeof R.goBack==='function'&&R.goBack();if(!handled&&M&&M.current&&M.current!=='home'&&typeof M.home==='function'){M.home();return;}if(!handled&&(!M||!M.current||M.current==='home')&&window.confirm('از برنامهٔ نغمه خارج می‌شوید؟')){var A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(A&&A.exitApp)A.exitApp();}}catch(e){console.error('Back navigation failed',e);}})()", null);
+                webView.evaluateJavascript("(function(){try{var R=window.NaghmeRemote,M=window.NaghmeMode;var handled=R&&typeof R.goBack==='function'&&R.goBack();if(!handled&&M&&M.current&&M.current!=='home'&&typeof M.home==='function'){M.home();return;}if(!handled&&(!M||!M.current||M.current==='home')&&window.confirm('از برنامهٔ نغمه خارج می‌شوید؟')){try{if(window.NaghmeExit){window.NaghmeExit.exitApp();return}}catch(e){}var A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(A&&A.exitApp)A.exitApp();}}catch(e){console.error('Back navigation failed',e);}})()", null);
                 return;
             }
         } catch (Exception e) {
@@ -65,6 +65,19 @@ public class MainActivity extends BridgeActivity {
                 webView.setFocusable(true);
                 webView.setFocusableInTouchMode(true);
                 webView.requestFocus();
+
+            // JavaScript interface for reliable app exit (Capacitor App plugin workaround)
+            webView.addJavascriptInterface(new Object() {
+                @android.webkit.JavascriptInterface
+                public void exitApp() {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            finishAffinity();
+                        }
+                    });
+                }
+            }, "NaghmeExit");
             }
         } catch (Exception e) {
             android.util.Log.e("NaghmeMain", "Failed to enable mixed content", e);
