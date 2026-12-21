@@ -761,6 +761,24 @@ async function manageIPTVPlaylist(){
   ['🌐 دریافت شبکه‌های مکمل (اختیاری)',()=>loadIPTVCommunitySources().then(n=>toast(fa(n)+' شبکه از منابع مکمل دریافت شد.')).catch(e=>toast('بارگذاری منابع مکمل ناموفق بود.'))],
   ['🧪 آزمایش موقت لینک یا فایل (بدون ذخیره)',()=>sheet('آزمایش موقت منابع IPTV',[['🔗 آزمایش آدرس‌های دلخواه',()=>testTemporaryIPTVSources('url')],['📂 آزمایش فایل M3U / M3U8 از دستگاه',()=>testTemporaryIPTVSources('file')]],'آدرس‌ها و فایل‌ها فقط برای همین آزمایش خوانده می‌شوند و به فهرست نغمه اضافه یا ذخیره نمی‌شوند.')],
   ['🔗 افزودن یا تغییر نشانی فهرست آنلاین',()=>{const value=prompt('نشانی کامل فهرست IPTV (M3U/M3U8/PLS/XSPF/ASX/JSON/TXT):',IPTV.url||'');if(value!==null)setIPTVPlaylistUrl(value)}],
+  ['⚡ افزودن سریع (دکمه‌های پنل)',()=>{
+    const quickList=[
+      ['🛰️ Nexus Best — آرشیو جهانی','https://dearbulut.github.io/iptv/playlists/best.m3u'],
+      ['🌍 Nexus Index — جهانی','https://dearbulut.github.io/iptv/playlists/index.m3u'],
+      ['📡 Nexus Online — آنلاین','https://dearbulut.github.io/iptv/playlists/online.m3u'],
+      ['📺 Avto-Full — کانال','https://iptv.org.ua/iptv/avto-full.m3u'],
+      ['🇮🇷 فارسی ایران (shayanline)','https://raw.githubusercontent.com/shayanline/iptv-iran/main/playlists/fa/iran.m3u'],
+      ['🇮🇷 فقط ایران (IPTV-org)','https://iptv-org.github.io/iptv/countries/ir.m3u'],
+      ['🌐 همه جهان (IPTV-org)','https://iptv-org.github.io/iptv/index.m3u'],
+      ['⚽ ورزشی جهانی (IPTV-org)','https://iptv-org.github.io/iptv/categories/sports.m3u'],
+      ['📰 خبری جهانی (IPTV-org)','https://iptv-org.github.io/iptv/categories/news.m3u']
+    ];
+    const acts=quickList.map(function(p){
+      var n=p[0],u=p[1];
+      return [n,function(){setIPTVPlaylistUrl(u);toast('فهرست «'+n+'» فعال شد.');}];
+    });
+    sheet('⚡ افزودن سریع لیست‌های پیشنهادی',acts,'روی هر لیست بزنید تا فوراً به عنوان فهرست فعال تنظیم شود.');
+  }],
   ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['🔐 مدیریت قفل دسته‌ها و شبکه‌ها',()=>{if(window.NaghmeIPTVSecurity)window.NaghmeIPTVSecurity.openManager();else toast('بخش قفل هنوز بارگذاری نشده است.')}],
   ...(IPTV.url ? [
