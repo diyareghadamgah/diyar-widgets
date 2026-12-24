@@ -2078,3 +2078,49 @@ function ncpShow(force){
     setup();
   }
 })();
+
+
+// NAGHME_HIDE_MUSIC_HEADER_JS_V1
+(function(){
+  var hideModes = ['mode-home', 'mode-tv', 'mode-video', 'mode-radio'];
+  function shouldHideHeader(){
+    var body = document.body;
+    for (var i = 0; i < hideModes.length; i++) {
+      if (body.classList.contains(hideModes[i])) return true;
+    }
+    return false;
+  }
+  function apply(){
+    try {
+      var headers = document.querySelectorAll('main > header');
+      for (var i = 0; i < headers.length; i++) {
+        var h = headers[i];
+        if (!h.querySelector('#q')) continue;
+        if (shouldHideHeader()) {
+          h.style.setProperty('display', 'none', 'important');
+        } else {
+          if (h.style.getPropertyValue('display') === 'none') {
+            h.style.removeProperty('display');
+          }
+        }
+      }
+    } catch(e) {}
+  }
+  function schedule(){
+    clearTimeout(window.__naghmeMH);
+    window.__naghmeMH = setTimeout(apply, 80);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', schedule);
+  } else {
+    schedule();
+  }
+  window.addEventListener('load', schedule);
+  if (window.MutationObserver) {
+    var obs = new MutationObserver(schedule);
+    obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+  setTimeout(apply, 500);
+  setTimeout(apply, 1500);
+  setTimeout(apply, 3000);
+})();

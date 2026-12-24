@@ -1689,3 +1689,11 @@ body.remote-nav #dlg.tv-settings-dialog :focus{outline:3px solid #ffd54a!importa
   content-visibility: auto;
   contain-intrinsic-size: auto 60px;
 }
+
+
+/* NAGHME_HIDE_MUSIC_HEADER_V1: Hide music search header outside music mode */
+body.mode-home main > header,
+body.mode-tv main > header,
+body.mode-video main > header {
+  display: none !important;
+}
