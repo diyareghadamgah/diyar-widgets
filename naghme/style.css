@@ -1683,3 +1683,9 @@ body.remote-nav #dlg.tv-settings-dialog :focus{outline:3px solid #ffd54a!importa
 #dlg.iptv-lock-manager .iptv-lock-tools select[data-lock-category] option{background:#10131b;color:#fff}
 #dlg.iptv-lock-manager .iptv-lock-tools input[type=search]{flex:1 1 180px}
 #dlg.iptv-lock-manager .iptv-lock-tools [data-lock-result-count]{color:#aeb4c2;font-size:10px}
+
+/* NAGHME PERF: Skip rendering off-screen channel items (Android 7 optimization) */
+.tvrow, .channel-item, #iptvResults [data-a="iptvplay"] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
