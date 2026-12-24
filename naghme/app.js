@@ -649,7 +649,7 @@ function showTemporaryIPTVReport(results){
  sheet('نتیجه آزمایش موقت IPTV',actions,'🟢 فعال: '+fa(active)+'  •  🟡 خالی: '+fa(empty)+'  •  🔴 ناموفق: '+fa(failed)+'\\n\\nاین آزمایش موقت است؛ هیچ آدرس، فایل یا کانالی به منابع نغمه اضافه و ذخیره نمی‌شود. نتیجه فقط دریافت فهرست و استخراج کانال‌هاست، نه تضمین پخش زنده.');
 }
 async function testIPTVSourceHealth(){
- const urls=[IPTV.url,IPTV.iranUrl,IPTV_EV_URL,IPTV_NEXA_URL,...IPTV_GLOBAL_CATEGORY_SOURCES.map(x=>x.url),...(IPTV.extraUrls||[]).map(x=>x&&x.url),...(IPTV_COMMUNITY_SOURCES||[])].filter(Boolean);
+ const __cm=(localStorage.getItem('naghme_countries_mode')==='1'&&(IPTV.extraUrls||[]).length>0);const urls=__cm?[...(IPTV.extraUrls||[]).map(x=>x&&x.url)].filter(Boolean):[IPTV.url,IPTV.iranUrl,IPTV_EV_URL,IPTV_NEXA_URL,...IPTV_GLOBAL_CATEGORY_SOURCES.map(x=>x.url),...(IPTV.extraUrls||[]).map(x=>x&&x.url),...(IPTV_COMMUNITY_SOURCES||[])].filter(Boolean);
  const unique=[...new Set(urls)];
  if(!unique.length){toast('منبعی برای آزمایش وجود ندارد.');return}
  IPTV.sourceHealthResults=[];
@@ -779,6 +779,7 @@ async function manageIPTVPlaylist(){
     });
     sheet('⚡ افزودن سریع لیست‌های پیشنهادی',acts,'روی هر لیست بزنید تا فوراً به عنوان فهرست فعال تنظیم شود.');
   }],
+  ['🌍 انتخاب کشورها (سرعت بیشتر)',()=>ncpShow(false)],
   ['📂 افزودن دائمی فایل فهرست از دستگاه (ذخیره در نغمه)',()=>{const input=$('#iptvFile');if(input){input.value='';input.click()}}],
   ['🔐 مدیریت قفل دسته‌ها و شبکه‌ها',()=>{if(window.NaghmeIPTVSecurity)window.NaghmeIPTVSecurity.openManager();else toast('بخش قفل هنوز بارگذاری نشده است.')}],
   ...(IPTV.url ? [
@@ -1877,3 +1878,203 @@ const quickAddObserver = new MutationObserver(function(mutations) {
 quickAddObserver.observe(document.body, { childList: true, subtree: true });
 // ==========================================
 
+
+
+// ==========================================
+// NAGHME COUNTRY PICKER (v3.3.18)
+// ==========================================
+const NAGHME_COUNTRIES_LIST = [
+  {code:'ir',name:'ایران',flag:'🇮🇷'},
+  {code:'tr',name:'ترکیه',flag:'🇹🇷'},
+  {code:'us',name:'آمریکا',flag:'🇺🇸'},
+  {code:'gb',name:'انگلیس',flag:'🇬🇧'},
+  {code:'sa',name:'عربستان',flag:'🇸🇦'},
+  {code:'iq',name:'عراق',flag:'🇮🇶'},
+  {code:'af',name:'افغانستان',flag:'🇦🇫'},
+  {code:'ae',name:'امارات',flag:'🇦🇪'},
+  {code:'de',name:'آلمان',flag:'🇩🇪'},
+  {code:'fr',name:'فرانسه',flag:'🇫🇷'},
+  {code:'it',name:'ایتالیا',flag:'🇮🇹'},
+  {code:'es',name:'اسپانیا',flag:'🇪🇸'},
+  {code:'ru',name:'روسیه',flag:'🇷🇺'},
+  {code:'cn',name:'چین',flag:'🇨🇳'},
+  {code:'jp',name:'ژاپن',flag:'🇯🇵'},
+  {code:'in',name:'هند',flag:'🇮🇳'},
+  {code:'pk',name:'پاکستان',flag:'🇵🇰'},
+  {code:'eg',name:'مصر',flag:'🇪🇬'},
+  {code:'ca',name:'کانادا',flag:'🇨🇦'},
+  {code:'au',name:'استرالیا',flag:'🇦🇺'},
+  {code:'br',name:'برزیل',flag:'🇧🇷'},
+  {code:'ar',name:'آرژانتین',flag:'🇦🇷'},
+  {code:'mx',name:'مکزیک',flag:'🇲🇽'},
+  {code:'nl',name:'هلند',flag:'🇳🇱'},
+  {code:'be',name:'بلژیک',flag:'🇧🇪'},
+  {code:'ch',name:'سوئیس',flag:'🇨🇭'},
+  {code:'at',name:'اتریش',flag:'🇦🇹'},
+  {code:'se',name:'سوئد',flag:'🇸🇪'},
+  {code:'no',name:'نروژ',flag:'🇳🇴'},
+  {code:'dk',name:'دانمارک',flag:'🇩🇰'},
+  {code:'fi',name:'فنلاند',flag:'🇫🇮'},
+  {code:'pl',name:'لهستان',flag:'🇵🇱'},
+  {code:'gr',name:'یونان',flag:'🇬🇷'},
+  {code:'pt',name:'پرتغال',flag:'🇵🇹'},
+  {code:'il',name:'اسرائیل',flag:'🇮🇱'},
+  {code:'jo',name:'اردن',flag:'🇯🇴'},
+  {code:'lb',name:'لبنان',flag:'🇱🇧'},
+  {code:'sy',name:'سوریه',flag:'🇸🇾'},
+  {code:'kw',name:'کویت',flag:'🇰🇼'},
+  {code:'qa',name:'قطر',flag:'🇶🇦'},
+  {code:'om',name:'عمان',flag:'🇴🇲'},
+  {code:'ye',name:'یمن',flag:'🇾🇪'},
+  {code:'az',name:'آذربایجان',flag:'🇦🇿'},
+  {code:'am',name:'ارمنستان',flag:'🇦🇲'},
+  {code:'ge',name:'گرجستان',flag:'🇬🇪'},
+  {code:'kz',name:'قزاقستان',flag:'🇰🇿'},
+  {code:'uz',name:'ازبکستان',flag:'🇺🇿'},
+  {code:'tm',name:'ترکمنستان',flag:'🇹🇲'},
+  {code:'tj',name:'تاجیکستان',flag:'🇹🇯'},
+  {code:'kg',name:'قرقیزستان',flag:'🇰🇬'},
+  {code:'ua',name:'اوکراین',flag:'🇺🇦'},
+  {code:'ro',name:'رومانی',flag:'🇷🇴'},
+  {code:'cz',name:'چک',flag:'🇨🇿'},
+  {code:'hu',name:'مجارستان',flag:'🇭🇺'},
+  {code:'bg',name:'بلغارستان',flag:'🇧🇬'},
+  {code:'hr',name:'کرواسی',flag:'🇭🇷'},
+  {code:'rs',name:'صربستان',flag:'🇷🇸'},
+  {code:'za',name:'آفریقای جنوبی',flag:'🇿🇦'},
+  {code:'ng',name:'نیجریه',flag:'🇳🇬'},
+  {code:'ke',name:'کنیا',flag:'🇰🇪'},
+  {code:'id',name:'اندونزی',flag:'🇮🇩'},
+  {code:'my',name:'مالزی',flag:'🇲🇾'},
+  {code:'th',name:'تایلند',flag:'🇹🇭'},
+  {code:'ph',name:'فیلیپین',flag:'🇵🇭'},
+  {code:'vn',name:'ویتنام',flag:'🇻🇳'},
+  {code:'kr',name:'کره جنوبی',flag:'🇰🇷'}
+];
+
+function ncpGetSaved(){
+  try{
+    const raw=localStorage.getItem('naghme_countries');
+    if(raw===null)return null;
+    return JSON.parse(raw);
+  }catch(e){return null}
+}
+
+function ncpSave(arr){
+  try{localStorage.setItem('naghme_countries',JSON.stringify(arr))}catch(e){}
+}
+
+async function ncpApply(countries){
+  try{localStorage.setItem('naghme_countries_mode',(countries&&countries.length)?'1':'0')}catch(e){}
+  const countryBase=(typeof IPTV_COUNTRY_BASE!=='undefined')?IPTV_COUNTRY_BASE:'https://iptv-org.github.io/iptv/countries/';
+  if(typeof IPTV!=='undefined'){
+    if(!countries||!countries.length){
+      IPTV.url=(typeof IPTV_DEFAULT_URL!=='undefined')?IPTV_DEFAULT_URL:'';
+      IPTV.extraUrls=[];
+    }else{
+      IPTV.url='';
+      IPTV.extraUrls=countries.map(function(code){
+        return {url:countryBase+code+'.m3u',name:(NAGHME_COUNTRIES_LIST.find(c=>c.code===code)||{name:code}).name};
+      });
+    }
+    if(typeof IPTV.country!=='undefined')IPTV.country='';
+    IPTV.loadedAt=0;IPTV.sig='';IPTV.chipSig='';
+  }
+  if(typeof kvSet==='function'){try{await kvSet('iptvExtraUrls',(IPTV&&IPTV.extraUrls)||[])}catch(e){}}
+  if(typeof renderIPTV==='function'){try{renderIPTV()}catch(e){}}
+  if(typeof loadIPTV==='function'){try{await loadIPTV(true)}catch(e){}}
+  if(typeof toast==='function'){try{toast(countries&&countries.length?('کانال‌های '+countries.length+' کشور لود شد.'):'همه کشورها لود شد.')}catch(e){}}
+}
+
+function ncpShow(force){
+  if(document.getElementById('naghme-country-picker'))return;
+  const saved=ncpGetSaved()||[];
+  const selectedSet=new Set(saved);
+  const modal=document.createElement('div');
+  modal.id='naghme-country-picker';
+  modal.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.95);z-index:10001;overflow:auto;color:white;padding:15px;direction:rtl;font-family:Tahoma,sans-serif;';
+  modal.innerHTML='<div style="max-width:600px;margin:0 auto;background:#16213e;padding:20px;border-radius:12px;">'+
+    '<h2 style="color:#ffd700;margin-top:0;">🌍 انتخاب کشورها</h2>'+
+    '<p style="color:#aaa;font-size:14px;line-height:1.6;">برای سرعت بیشتر، کشورهایی که می‌خواهید کانال‌هایشان نمایش داده شود را انتخاب کنید. هرچه کشورهای کمتری انتخاب کنید، لیست سریع‌تر لود می‌شود.</p>'+
+    '<input type="text" id="ncp-search" placeholder="🔎 جستجو..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0f3460;color:white;margin:10px 0;box-sizing:border-box;font-size:15px;direction:rtl;">'+
+    '<div id="ncp-list" style="max-height:50vh;overflow:auto;background:#0f3460;border-radius:8px;padding:5px;"></div>'+
+    '<div style="display:flex;gap:10px;margin-top:15px;flex-wrap:wrap;">'+
+    '<button id="ncp-confirm" style="flex:1;min-width:140px;background:#4e9f3d;color:white;border:none;padding:14px;border-radius:8px;font-size:15px;cursor:pointer;font-weight:bold;">✓ تأیید و لود کانال‌ها</button>'+
+    '<button id="ncp-all" style="background:#0f3460;color:white;border:1px solid #4e9f3d;padding:14px 20px;border-radius:8px;cursor:pointer;">🌐 همه کشورها</button>'+
+    (!force?'<button id="ncp-cancel" style="background:#444;color:white;border:none;padding:14px 20px;border-radius:8px;cursor:pointer;">✖ انصراف</button>':'')+
+    '</div>'+
+    '<p id="ncp-count" style="color:#4e9f3d;text-align:center;margin-top:10px;font-size:14px;"></p>'+
+    '</div>';
+  document.body.appendChild(modal);
+  function renderList(){
+    const s=(document.getElementById('ncp-search')||{}).value||'';
+    const q=s.trim().toLowerCase();
+    const el=document.getElementById('ncp-list');
+    if(!el)return;
+    let html='';
+    NAGHME_COUNTRIES_LIST.forEach(function(c){
+      if(q&&!c.name.toLowerCase().includes(q)&&!c.code.includes(q))return;
+      const checked=selectedSet.has(c.code)?'checked':'';
+      html+='<label style="display:flex;align-items:center;padding:10px;border-bottom:1px solid #1a1a2e;cursor:pointer;">'+
+        '<input type="checkbox" data-code="'+c.code+'" '+checked+' style="width:22px;height:22px;margin-left:12px;accent-color:#4e9f3d;flex-shrink:0;">'+
+        '<span style="flex:1;font-size:15px;">'+c.flag+' '+c.name+'</span>'+
+        '</label>';
+    });
+    el.innerHTML=html||'<p style="padding:20px;text-align:center;color:#aaa;">موردی پیدا نشد</p>';
+    updateCount();
+  }
+  function updateCount(){
+    const el=document.getElementById('ncp-count');
+    if(el)el.textContent=selectedSet.size?selectedSet.size+' کشور انتخاب شده':'هیچ کشوری انتخاب نشده';
+  }
+  renderList();
+  const si=document.getElementById('ncp-search');
+  if(si)si.addEventListener('input',renderList);
+  const li=document.getElementById('ncp-list');
+  if(li)li.addEventListener('change',function(e){
+    if(e.target.type==='checkbox'){
+      const code=e.target.dataset.code;
+      if(e.target.checked)selectedSet.add(code);else selectedSet.delete(code);
+      updateCount();
+    }
+  });
+  document.getElementById('ncp-confirm').addEventListener('click',async function(){
+    const list=Array.from(selectedSet);
+    if(!list.length){alert('حداقل یک کشور انتخاب کنید.');return}
+    ncpSave(list);
+    modal.remove();
+    await ncpApply(list);
+  });
+  document.getElementById('ncp-all').addEventListener('click',async function(){
+    if(!confirm('همه کشورها لود شوند؟ این حالت ممکن است روی دستگاه‌های قدیمی کند باشد.'))return;
+    ncpSave([]);
+    modal.remove();
+    await ncpApply([]);
+  });
+  if(!force){
+    const cb=document.getElementById('ncp-cancel');
+    if(cb)cb.addEventListener('click',function(){modal.remove()});
+  }
+}
+
+(function(){
+  function checkPicker(){
+    const tvPage=document.getElementById('tvpage');
+    if(!tvPage||tvPage.hidden)return;
+    if(ncpGetSaved()!==null)return;
+    if(document.getElementById('naghme-country-picker'))return;
+    ncpShow(true);
+  }
+  function setup(){
+    const tvPage=document.getElementById('tvpage');
+    if(!tvPage)return;
+    const obs=new MutationObserver(checkPicker);
+    obs.observe(tvPage,{attributes:true,attributeFilter:['hidden']});
+    if(!tvPage.hidden)setTimeout(checkPicker,1500);
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',setup);
+  }else{
+    setup();
+  }
+})();
