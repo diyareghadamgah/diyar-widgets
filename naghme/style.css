@@ -1697,3 +1697,20 @@ body.mode-tv main > header,
 body.mode-video main > header {
   display: none !important;
 }
+
+
+/* NAGHME_LIGHT_THEME_FIX: high-specificity override */
+html[data-theme="light"], body[data-theme="light"],
+:root[data-theme="light"] {
+  --bg: #f6f7f6 !important; --s1: #fff !important; --s2: #e8ebe9 !important; --tx: #111 !important; --mu: #666 !important; --ac: #059669 !important; --ac2: #047857 !important;
+}
+
+/* NAGHME_HIDE_NATIVE_AUDIO: hide native browser audio controls */
+#radioAudio { display: none !important; }
+
+/* NAGHME_ACCENT_FIX: apply theme accent to sliders and checkboxes */
+input[type=range], input[type=checkbox] { accent-color: var(--ac, #ffd700); }
+
+/* NAGHME_RADIO_BTN_FIX: equal width radio add buttons */
+.radio-custom-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.radio-custom-tools .btn-sm { width: 100%; text-align: center; }
