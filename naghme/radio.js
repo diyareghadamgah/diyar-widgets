@@ -185,30 +185,29 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
     const h=new Hls({
   enableWorker:true,
   lowLatencyMode:false,
-  // NAGHME_HLS_AGGRESSIVE_V2: 2s segments via slow Cloudflare Worker
-  maxBufferLength:120,
-  maxMaxBufferLength:240,
-  maxBufferSize:100*1000*1000,
-  backBufferLength:60,
-  // Stay further behind live edge (allow Worker latency)
-  liveSyncDurationCount:8,
-  liveMaxLatencyDurationCount:30,
-  liveSyncOnStallIncrease:2,
+  // NAGHME_HLS_LIVE_SYNC_V3: balance between buffer size and segment expiration
+  maxBufferLength:60,
+  maxMaxBufferLength:120,
+  maxBufferSize:80*1000*1000,
+  backBufferLength:20,
+  // Reduced live sync (4 segments = 8s behind) - avoid expired segments
+  liveSyncDurationCount:4,
+  liveMaxLatencyDurationCount:12,
+  liveSyncOnStallIncrease:0,
   liveDurationInfinity:false,
-  // More retries for Worker hiccups
-  manifestLoadingTimeOut:60000,
-  manifestLoadingMaxRetry:10,
+  // Retries
+  manifestLoadingTimeOut:30000,
+  manifestLoadingMaxRetry:6,
   manifestLoadingRetryDelay:1000,
-  levelLoadingTimeOut:60000,
-  levelLoadingMaxRetry:10,
+  levelLoadingTimeOut:30000,
+  levelLoadingMaxRetry:6,
   levelLoadingRetryDelay:1000,
-  fragLoadingTimeOut:60000,
-  fragLoadingMaxRetry:10,
+  fragLoadingTimeOut:30000,
+  fragLoadingMaxRetry:6,
   fragLoadingRetryDelay:1000,
-  // Aggressive recovery
   maxBufferHole:1.5,
   highBufferWatchdogPeriod:2,
-  nudgeMaxRetry:8,
+  nudgeMaxRetry:6,
   nudgeOffset:0.2,
   startLevel:-1,
   testBandwidth:false
