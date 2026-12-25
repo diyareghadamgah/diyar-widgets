@@ -2,12 +2,17 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const API=['https://de1.api.radio-browser.info/json','https://de2.api.radio-browser.info/json','https://all.api.radio-browser.info/json'];
-const IRIB=[['radio-iran','رادیو ایران','radio-iran'],['radio-javan','رادیو جوان','radio-javan'],['radio-payam','رادیو پیام','radio-payam'],['radio-tehran','رادیو تهران','radio-tehran'],['radio-varzesh','رادیو ورزش','radio-varzesh'],['radio-avaa','رادیو آوا','radio-avaa'],['radio-quran','رادیو قرآن','radio-quran'],['radio-farhang','رادیو فرهنگ','radio-farhang'],['radio-salamat','رادیو سلامت','radio-salamat'],['radio-eghtesad','رادیو اقتصاد','radio-eghtesad'],['radio-maaref','رادیو معارف','radio-maaref'],['radio-goftogoo','رادیو گفت‌وگو' ,'radio-goftogoo'],['radio-namayesh','رادیو نمایش','radio-namayesh'],['radio-saba','رادیو صبا','radio-saba'],['radio-ziarat','رادیو زیارت','radio-ziarat'],['radio-telavat','رادیو تلاوت','radio-telavat'],['radio-tartil','رادیو ترتیل','radio-tartil'],['radio-monasebati','رادیو مناسبتی','radio-monasebati']].map(([id,name,slug])=>({stationuuid:'irib-'+id,name,country:'ایران',countrycode:'IR',language:'Persian',tags:'صدا و سیما IRIB رادیو ایران فارسی',url:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',url_resolved:'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8',codec:'HLS',bitrate:0,votes:999999,irib:true}));
+// NAGHME_IRIB_TELEWEBION_V3
+const __IRIB_TV_MAP={"radio-iran":"radioiran","radio-javan":"radiojavan","radio-payam":"radiopayam","radio-tehran":"radiotehran","radio-varzesh":"radiovarzesh","radio-avaa":"radioava","radio-quran":"radioquran","radio-farhang":"radiofarhang","radio-salamat":"radiosalamat","radio-eghtesad":"radioeghtesad","radio-maaref":"radiomaaref","radio-goftogoo":"radiogoftogo","radio-namayesh":"radionamayesh","radio-saba":"radiosaba","radio-ziarat":"radioziarat","radio-tartil":"radiotartil"};
+const IRIB=[['radio-iran','رادیو ایران','radio-iran'],['radio-javan','رادیو جوان','radio-javan'],['radio-payam','رادیو پیام','radio-payam'],['radio-tehran','رادیو تهران','radio-tehran'],['radio-varzesh','رادیو ورزش','radio-varzesh'],['radio-avaa','رادیو آوا','radio-avaa'],['radio-quran','رادیو قرآن','radio-quran'],['radio-farhang','رادیو فرهنگ','radio-farhang'],['radio-salamat','رادیو سلامت','radio-salamat'],['radio-eghtesad','رادیو اقتصاد','radio-eghtesad'],['radio-maaref','رادیو معارف','radio-maaref'],['radio-goftogoo','رادیو گفت‌وگو' ,'radio-goftogoo'],['radio-namayesh','رادیو نمایش','radio-namayesh'],['radio-saba','رادیو صبا','radio-saba'],['radio-ziarat','رادیو زیارت','radio-ziarat'],['radio-telavat','رادیو تلاوت','radio-telavat'],['radio-tartil','رادیو ترتیل','radio-tartil'],['radio-monasebati','رادیو مناسبتی','radio-monasebati']].map(([id,name,slug])=>({stationuuid:'irib-'+id,name,country:'ایران',countrycode:'IR',language:'Persian',tags:'صدا و سیما IRIB رادیو ایران فارسی',url:(__IRIB_TV_MAP[slug]?'https://ncdn.telewebion.ir/'+__IRIB_TV_MAP[slug]+'/live/playlist.m3u8':'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8'),url_resolved:(__IRIB_TV_MAP[slug]?'https://ncdn.telewebion.ir/'+__IRIB_TV_MAP[slug]+'/live/playlist.m3u8':'http://s1.cdn1.iranseda.ir:1935/liveedge/'+slug+'/playlist.m3u8'),codec:'HLS',bitrate:0,votes:999999,irib:true}));
 const state={items:[],filter:'all',query:'',loading:false,current:null,favs:[],custom:[],api:0,initialized:false,playToken:0,nativePlaying:false,nativeMode:false,selectedCustom:[]};
 function lsGet(key,fallback){try{const v=localStorage.getItem(key);return v===null?fallback:JSON.parse(v)}catch{return fallback}}
 function lsSet(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){console.warn('[NaghmeRadio] storage failed',e);return false}}
 
 function buildProxyUrl(originalUrl) {
+    if (/telewebion\.(ir|net|com)/i.test(originalUrl)) {
+        return 'https://diyar-widgets.diyareghadamgah.workers.dev/telewebion?url=' + encodeURIComponent(originalUrl);
+    }
     return 'https://naghme-radio-proxy.diyareghadamgah.workers.dev/?url=' + encodeURIComponent(originalUrl);
 }
 // IRIB uses Native Player in APK
@@ -138,7 +143,7 @@ async function play(id){
  
     // --- NAGHME_NATIVE_RADIO_V2 ---
     // اگر ایستگاه IRIB است یا لینک http:// دارد، از پلیر Native استفاده کن
-    if ((s.irib === true || /^http:\/\//i.test(original)) && window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative) {
+    if (s.irib !== true && /^http:\/\//i.test(original) && window.NaghmeVideoPlayer && window.NaghmeVideoPlayer.isNative) {
         console.log('[Radio] Using Native Player for:', original);
         status('در حال اتصال به پلیر بومی...');
         try {
@@ -172,7 +177,7 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
    try{await window.NaghmeLibraryVideo.visible(false)}catch{}
    state.nativePlaying=true;
   }else{
-   let url=original;if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
+   let url=original;if(/telewebion\.(ir|net|com)/i.test(url))url=buildProxyUrl(url);else if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
    a.pause();if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
    if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
     const Hls=await loadRadioHls();if(token!==state.playToken)return;
