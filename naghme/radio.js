@@ -182,7 +182,31 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
    if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
     const Hls=await loadRadioHls();if(token!==state.playToken)return;
     if(!Hls.isSupported())throw Error('این دستگاه پخش HLS را پشتیبانی نمی‌کند');
-    const h=new Hls({enableWorker:true,lowLatencyMode:false});window.__naghmeRadioHls=h;h.loadSource(url);h.attachMedia(a);
+    const h=new Hls({
+  enableWorker:true,
+  lowLatencyMode:false,
+  // NAGHME_HLS_WORKER_CONFIG: tuned for 2s segments via slow worker
+  maxBufferLength:60,
+  maxMaxBufferLength:120,
+  maxBufferSize:60*1000*1000,
+  backBufferLength:30,
+  liveSyncDurationCount:3,
+  liveMaxLatencyDurationCount:15,
+  liveDurationInfinity:false,
+  manifestLoadingTimeOut:30000,
+  manifestLoadingMaxRetry:6,
+  manifestLoadingRetryDelay:1000,
+  levelLoadingTimeOut:30000,
+  levelLoadingMaxRetry:6,
+  levelLoadingRetryDelay:1000,
+  fragLoadingTimeOut:30000,
+  fragLoadingMaxRetry:6,
+  fragLoadingRetryDelay:1000,
+  maxBufferHole:0.5,
+  highBufferWatchdogPeriod:3,
+  nudgeMaxRetry:5,
+  startLevel:-1
+});window.__naghmeRadioHls=h;h.loadSource(url);h.attachMedia(a);
     await new Promise((resolve,reject)=>{
      let settled=false;const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timeout);fn(v)};
      const timeout=setTimeout(()=>finish(reject,Error('مهلت اتصال HLS تمام شد')),18000);
