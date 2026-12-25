@@ -724,7 +724,7 @@ export default {
     const response = new Response(playlist, {
       headers: {
         "Content-Type": "application/vnd.apple.mpegurl",
-        "Cache-Control": `public, max-age=${isRadio ? 1 : EDGE_CACHE_SECONDS}`,
+        "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}` /* NAGHME_WORKER_PLAYLIST_TTL: also 8s for radio */,
         "Access-Control-Allow-Origin": "*",
       },
     });
