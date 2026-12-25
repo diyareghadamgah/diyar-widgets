@@ -396,7 +396,12 @@ async function proxySegment(request, url) {
     };
     upstream = IRANSEDA_HOST.test(target.hostname)
       ? await iranSedaTcpFetch(target, segmentHeaders)
-      : await fetch(target, { headers: segmentHeaders, redirect: "follow" });
+      : await fetch(target, {
+          headers: segmentHeaders,
+          redirect: "follow",
+          // NAGHME_WORKER_CACHE_V1: cache immutable segments (URLs contain timestamps)
+          cf: { cacheTtl: 300, cacheEverything: true }
+        });
   } catch (error) {
     console.error("Telewebion segment fetch failed", error);
     return new Response("segment unreachable\n", { status: 502 });
@@ -637,7 +642,7 @@ export default {
       `${url.origin}/${slug}/${quality}${proxyOrigin ? "?cors=1" : ""}`,
       { method: "GET" },
     );
-    const cached = isRadio ? null : await cache.match(cacheKey);
+    const cached = await cache.match(cacheKey); // NAGHME_WORKER_CACHE_V1: also cache radio playlists
     if (cached) return cached;
 
     let upstream;
@@ -723,7 +728,7 @@ export default {
         "Access-Control-Allow-Origin": "*",
       },
     });
-    if (!isRadio) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    ctx.waitUntil(cache.put(cacheKey, response.clone())); // NAGHME_WORKER_CACHE_V1: also cache radio
     return response;
   },
 };
