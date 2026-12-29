@@ -1,5 +1,5 @@
 // نسخه را با هر تغییر مهم بالا ببرید تا کش قدیمی پاک شود
-const CACHE = 'diyar-calendar-v58';
+const CACHE = 'diyar-calendar-v59';
 const CORE = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/registry.js', './js/hijri.js', './js/events.js', './js/vendor/jszip.min.js', './js/vendor/qrcode.js',
