@@ -444,4 +444,5 @@ document.querySelectorAll('.sidebar input[type=file]').forEach(i=>{if(!i.getAttr
 
 updateUrlHint();
 render();
+window.diyar={renderAllPages,restoreCanvas,needDate,publishText,paintScaled,lockUI,say,copyToClipboard};
 })();
