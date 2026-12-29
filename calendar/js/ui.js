@@ -13,7 +13,8 @@ logo.append(up('#logo','label'),q('#logoPreview'),up('#resetLogo','.row2'),q('#l
 
 const groups=[
   ['محتوا',[up('#jalaliDateRow','label'),q('#eventInfo'),up('#note','label'),q('#noteCounter'),q('.event-editor'),up('#noteFontFamily','.subsec')]],
-  ['قالب و تصویر',[q('.template-box'),q('.photo-settings-top'),logo]],
+  ['تصویر',[q('.photo-settings-top'),logo]],
+  ['قالب',[q('.template-box')]],
   ['رنگ‌ها',kids(1)],
   ['ذکر',[up('#dhikrDay','.subsec')]],
   ['مشخصات',kids(3)],
@@ -25,6 +26,7 @@ bar.className='tabs';bar.setAttribute('role','tablist');
 const panels=[],tabs=[];
 function show(i){
   panels[i].querySelectorAll('.sub-collapsed').length===1&&panels[i].querySelectorAll('.subsec').length===1&&panels[i].querySelector('.subsec>.acc-head').click();
+  panels[i].querySelector('.photo-settings-top.sub-collapsed>.acc-head,.template-box.sub-collapsed>.acc-head')?.click();
   panels.forEach((p,k)=>{p.classList.toggle('on',k===i);tabs[k].setAttribute('aria-selected',String(k===i));});
 }
 groups.forEach(([name,items],i)=>{
