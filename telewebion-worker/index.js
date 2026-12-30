@@ -26,38 +26,6 @@
  * tempted to raise SEQUENCE_MODULUS to fit "32 bits" should read the table above first:
  * four billion is not a safe number here, two billion is.
  *
- * COST CONTROL, THE POINT OF THE DESIGN
- * AVPlay receives absolute Telewebion segment URLs, so its video never touches this Worker.
- * Browser JavaScript requests need segment proxying because Telewebion allows only its own
- * website origin. That browser path carries the video and consumes far more Worker requests.
- * Cloudflare bills a Worker per incoming request. fetch() subrequests and the Cache API are
- * free and do not count.
- *
- * How often a player comes back was assumed here and is now measured. AVPlay reloads at
- * about HALF the declared TARGETDURATION, not once per target, and it starts playback about
- * three targets behind the live edge. Counted over 64 seconds of real playback:
- *
- *   target 12s -> reload every 6.4s -> 562 requests/viewer-hour -> 178 viewer-hours/day
- *   target 20s -> reload every 9.1s -> 394 requests/viewer-hour -> 253 viewer-hours/day
- *   target 30s -> reload every 12.8s -> 281 requests/viewer-hour -> 355 viewer-hours/day
- *
- * The right hand column is the free plan's 100,000 requests a day. The old comment here
- * claimed 300 requests per viewer-hour at a 12 second target, which was half the truth and
- * therefore twice the capacity.
- *
- * Two things that would have decoupled the request rate from the latency do not work, and
- * both were tried on the set rather than reasoned about:
- *
- *   EXT-X-START:TIME-OFFSET   ignored. Playback began 33.6s behind the edge with and
- *                             without it, which is three times the target either way.
- *   Cache-Control: max-age    ignored for playlist reloads. Ten requests in 64 seconds
- *                             with max-age=10, and ten with no-cache.
- *
- * So the only lever is TARGETDURATION, and it buys fewer requests with more delay behind
- * live. 20 seconds is the default below: a third fewer requests than before, and a viewer
- * about a minute behind the broadcast, which nobody notices on a channel and everybody
- * notices during a football match.
- *
  * PLAYERS THAT CAN READ THE ORIGINAL ARE SENT AWAY
  * VLC, ffmpeg, mpv and Kodi read Telewebion's original manifest perfectly well, so they are
  * redirected to it and stop costing anything at all. Native browser media requests are also
@@ -76,14 +44,9 @@
 import { connect } from "cloudflare:sockets";
 
 const ORIGIN = "https://ncdn.telewebion.ir";
-const TARGET_DURATION = 20;   // what we advertise, halved is how often a player returns
-const WINDOW_SECONDS = 150;   // three targets of start latency, plus 90s of margin
-const EDGE_CACHE_SECONDS = 8; // collapses concurrent viewers into one origin fetch
-/**
- * Nine digits, and the ceiling is 2^31 rather than 2^32: see the table at the top. Nine
- * digits also means the number a player sees never grows past this, whatever Telewebion's
- * does, and it advances by one per segment exactly as the original does.
- */
+const TARGET_DURATION = 20;
+const WINDOW_SECONDS = 150;
+const EDGE_CACHE_SECONDS = 8;
 const SEQUENCE_MODULUS = 1_000_000_000;
 
 const SLUG = /^[a-z0-9_-]{1,40}$/i;
@@ -92,8 +55,6 @@ const TELEWEBION_HOST = /(^|\.)telewebion\.(ir|net|com)$/i;
 const RADIO_JAVAN_HOST = "radio.sr-api.ir";
 const IRANSEDA_HOST = /(^|\.)cdn[0-9]\.iranseda\.ir$/i;
 const IRAN_RADIO_SOURCES = {
-  // Keep the original, working IranSeda source for every IRIB station.
-  // The Worker relays the non-standard HTTP/1935 HLS over HTTPS and rewrites its segments.
   radioiran: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-iran/playlist.m3u8",
   radiojavan: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-javan/playlist.m3u8",
   radiopayam: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-payam/playlist.m3u8",
@@ -114,12 +75,6 @@ const IRAN_RADIO_SOURCES = {
   radiomonasebati: "http://s1.cdn1.iranseda.ir:1935/liveedge/radio-monasebati/playlist.m3u8",
 };
 
-/**
- * IranSeda serves its public HLS over plain HTTP on TCP/1935. Workers fetch()
- * cannot reliably reach that non-standard HTTP port, so use the TCP socket API
- * and speak a small, bounded HTTP/1.0 request. The body is buffered per HLS
- * object (playlists and short audio segments), with a hard size limit.
- */
 function joinBytes(parts, total) {
   const out = new Uint8Array(total);
   let offset = 0;
@@ -188,7 +143,6 @@ async function iranSedaTcpFetch(target, extraHeaders = {}, maxBytes = 20_000_000
     await writer.close();
 
     const reader = socket.readable.getReader();
-    const received = [];
     let receivedBytes = 0;
     let buffer = new Uint8Array(0);
     let headerEnd = -1;
@@ -268,10 +222,6 @@ export function isNativeMediaRequest(request) {
     && !/samsung-agent/i.test(request.headers.get("user-agent") ?? "");
 }
 
-/**
- * Desktop players that read the original without help, and are therefore not this Worker's
- * problem. Browsers use the range based branch above when native media playback is selected.
- */
 const READS_THE_ORIGINAL = /vlc|libvlc|lavf|ffmpeg|mpv|kodi|gstreamer|mplayer/i;
 
 function manifestError(stage, details = {}) {
@@ -310,7 +260,6 @@ async function proxyEdemHls(request, url) {
     && value.pathname.startsWith("/iptv/")
     && !value.username && !value.password;
   if (!valid(target)) return new Response("source not allowed\n", { status: 403, headers: CORS_HEADERS });
-
   let upstream;
   try {
     upstream = await fetch(target.href, {
@@ -370,9 +319,6 @@ async function proxySegment(request, url, ctx) {
   } catch {
     return new Response("invalid segment\n", { status: 400 });
   }
-  // Telewebion may append query parameters to segment URLs and may use
-  // fragmented MP4/audio assets as well as MPEG-TS. Validate the pathname
-  // (not the full URL) and keep the host allow-list as the SSRF boundary.
   const assetPath = target.pathname.toLowerCase();
   const allowedAsset = /\.(?:ts|m4s|mp4|m4a|aac|mp3|vtt|key)$/i.test(assetPath);
   const allowedHost = TELEWEBION_HOST.test(target.hostname)
@@ -385,18 +331,21 @@ async function proxySegment(request, url, ctx) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("method not allowed\n", { status: 405 });
   }
-  // NAGHME_WORKER_CACHE_API_V2: cache read (skip if Range header present)
+
+  // Cache API is zone-scoped: use the in-zone request URL (url.href), not the out-of-zone
+  // origin URL (target.href), so cache.put/match actually works.
   const cache = caches.default;
-  const cacheKey = new Request(url.href, { method: "GET" }); // NAGHME_SEGMENT_CACHE_ZONE_V4: use in-zone URL as key (Cache API only works for worker zone)
+  const cacheKey = new Request(url.href, { method: "GET" });
   if (!request.headers.get("range")) {
     const cachedSeg = await cache.match(cacheKey);
     if (cachedSeg) {
       const h = new Headers(cachedSeg.headers);
-      h.set("X-Cache-Status", "HIT"); // NAGHME_WORKER_CACHE_AWAIT_V3
+      h.set("X-Cache-Status", "HIT");
       h.set("Access-Control-Allow-Origin", "*");
       return new Response(cachedSeg.body, { status: cachedSeg.status, headers: h });
     }
   }
+
   const range = request.headers.get("range");
   let upstream;
   try {
@@ -413,13 +362,14 @@ async function proxySegment(request, url, ctx) {
     console.error("Telewebion segment fetch failed", error);
     return new Response("segment unreachable\n", { status: 502 });
   }
+
   const headers = new Headers(CORS_HEADERS);
   for (const name of ["content-type", "content-length", "accept-ranges", "content-range"]) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);
   }
   headers.set("Cache-Control", "public, max-age=300");
-  headers.set("X-Cache-Status", "MISS"); // NAGHME_WORKER_CACHE_AWAIT_V3
+  headers.set("X-Cache-Status", "MISS");
   const response = new Response(upstream.body, { status: upstream.status, headers });
   if (!request.headers.get("range")) {
     try {
@@ -434,7 +384,6 @@ async function proxySegment(request, url, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    // Same-origin CORS proxy for the public IPTV-org playlists used by Naghme Web.
     const countryPlaylist = url.pathname.match(/^\/iptv\/countries\/([a-z]{2})\.m3u$/i);
     const categoryPlaylist = url.pathname.match(/^\/iptv\/categories\/(sports|movies|news)\.m3u$/i);
     const playlistSource = url.pathname === "/iptv/index.m3u"
@@ -444,9 +393,10 @@ export default {
         : categoryPlaylist
           ? "https://iptv-org.github.io/iptv/categories/" + categoryPlaylist[1].toLowerCase() + ".m3u"
           : null;
+
     if (url.pathname === "/iptv/custom") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\\n", { status: 405, headers: CORS_HEADERS });
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
       const isAllowedTarget = target => {
         const host = target.hostname.toLowerCase().replace(/^\[|\]$/g, "");
         const isIp = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(":");
@@ -458,8 +408,8 @@ export default {
       };
       let target;
       try { target = new URL(url.searchParams.get("url") || ""); }
-      catch { return new Response("invalid playlist URL\\n", { status: 400, headers: CORS_HEADERS }); }
-      if (!isAllowedTarget(target)) return new Response("playlist host or port not allowed\\n", { status: 403, headers: CORS_HEADERS });
+      catch { return new Response("invalid playlist URL\n", { status: 400, headers: CORS_HEADERS }); }
+      if (!isAllowedTarget(target)) return new Response("playlist host or port not allowed\n", { status: 403, headers: CORS_HEADERS });
       try {
         let upstream = null;
         for (let redirects = 0; redirects <= 4; redirects++) {
@@ -475,15 +425,15 @@ export default {
         }
         if (!upstream || !upstream.ok) {
           const status = upstream ? upstream.status : 502;
-          return new Response("playlist upstream HTTP " + status + "\\n", {
+          return new Response("playlist upstream HTTP " + status + "\n", {
             status: status >= 400 && status < 600 ? status : 502,
             headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
           });
         }
         const declaredSize = Number(upstream.headers.get("content-length") || 0);
-        if (declaredSize > 25_000_000) return new Response("playlist is too large\\n", { status: 413, headers: CORS_HEADERS });
+        if (declaredSize > 25_000_000) return new Response("playlist is too large\n", { status: 413, headers: CORS_HEADERS });
         const body = await upstream.text();
-        if (body.length > 25_000_000) return new Response("playlist is too large\\n", { status: 413, headers: CORS_HEADERS });
+        if (body.length > 25_000_000) return new Response("playlist is too large\n", { status: 413, headers: CORS_HEADERS });
         const normalized = body.replace(/^\uFEFF/, "").trim();
         const head = normalized.slice(0, 12000).trimStart();
         let recognized = /^#EXTM3U\b/i.test(head) || /^\[playlist\]/i.test(head)
@@ -517,25 +467,26 @@ export default {
         });
       } catch (error) {
         console.error("Custom IPTV playlist proxy failed", target.hostname, error);
-        return new Response("playlist upstream unavailable: " + String(error && error.message || error).slice(0, 180) + "\\n", {
+        return new Response("playlist upstream unavailable: " + String(error && error.message || error).slice(0, 180) + "\n", {
           status: 502,
           headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
         });
       }
     }
+
     if (url.pathname === "/iptv/external") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\\n", { status: 405, headers: CORS_HEADERS });
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
       let target;
       try {
         target = new URL(url.searchParams.get("url") || "");
       } catch {
-        return new Response("invalid playlist URL\\n", { status: 400, headers: CORS_HEADERS });
+        return new Response("invalid playlist URL\n", { status: 400, headers: CORS_HEADERS });
       }
       const allowedHosts = new Set(["m3url.ru", "www.m3url.ru", "iptvbest.ru", "178.124.210.172"]);
       if (!allowedHosts.has(target.hostname) || !["http:", "https:"].includes(target.protocol) || target.username || target.password ||
           (target.hostname === "178.124.210.172" && target.port !== "8000")) {
-        return new Response("playlist host not allowed\\n", { status: 403, headers: CORS_HEADERS });
+        return new Response("playlist host not allowed\n", { status: 403, headers: CORS_HEADERS });
       }
       try {
         const upstream = await fetch(target.href, {
@@ -546,16 +497,17 @@ export default {
         const headers = new Headers(CORS_HEADERS);
         headers.set("Content-Type", upstream.headers.get("content-type") || "audio/x-mpegurl; charset=utf-8");
         headers.set("Cache-Control", "public, max-age=180");
-        if (!upstream.ok) return new Response("playlist upstream HTTP " + upstream.status + "\\n", { status: upstream.status, headers });
+        if (!upstream.ok) return new Response("playlist upstream HTTP " + upstream.status + "\n", { status: upstream.status, headers });
         return new Response(request.method === "HEAD" ? null : upstream.body, { status: 200, headers });
       } catch (error) {
         console.error("External IPTV playlist proxy failed", target.hostname, error);
-        return new Response("playlist upstream unavailable\\n", { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
+        return new Response("playlist upstream unavailable\n", { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
       }
     }
+
     if (playlistSource) {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\\n", { status: 405, headers: CORS_HEADERS });
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
       try {
         const upstream = await fetch(playlistSource, {
           headers: { "User-Agent": "Naghme-IPTV/1.0", "Accept": "text/plain,*/*" },
@@ -564,11 +516,11 @@ export default {
         const headers = new Headers(CORS_HEADERS);
         headers.set("Content-Type", "text/plain; charset=utf-8");
         headers.set("Cache-Control", "public, max-age=300");
-        if (!upstream.ok) return new Response("playlist upstream HTTP " + upstream.status + "\\n", { status: 502, headers });
+        if (!upstream.ok) return new Response("playlist upstream HTTP " + upstream.status + "\n", { status: 502, headers });
         if (request.method === "HEAD") return new Response(null, { status: 200, headers });
         const body = await upstream.text();
         if (!body.replace(/^\uFEFF/, "").trimStart().startsWith("#EXTM3U")) {
-          return new Response("playlist upstream returned invalid M3U content\\n", {
+          return new Response("playlist upstream returned invalid M3U content\n", {
             status: 502,
             headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
           });
@@ -576,22 +528,23 @@ export default {
         return new Response(body, { status: 200, headers });
       } catch (error) {
         console.error("IPTV playlist proxy failed", error);
-        return new Response("playlist upstream unavailable\\n", { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
+        return new Response("playlist upstream unavailable\n", { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
       }
     }
-    // Web HLS proxy for Naghme IPTV: preserve each channel edge host and rewrite every segment.
+
     if (url.pathname === "/telewebion") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
-      // NAGHME_WORKER_CACHE_API_V1: cache Telewebion playlist via Cache API
+
       const teleCache = caches.default;
       const teleCacheKey = new Request(url.href, { method: "GET" });
       const teleCached = await teleCache.match(teleCacheKey);
       if (teleCached) {
         const h = new Headers(teleCached.headers);
-        h.set("X-Cache-Status", "HIT"); // NAGHME_SEGMENT_CACHE_ZONE_V4
+        h.set("X-Cache-Status", "HIT");
         return new Response(teleCached.body, { status: teleCached.status, headers: h });
       }
+
       let target;
       try { target = new URL(url.searchParams.get("url") || ""); }
       catch { return new Response("invalid Telewebion URL\n", { status: 400, headers: CORS_HEADERS }); }
@@ -627,44 +580,33 @@ export default {
         if (!playlist) return manifestError("telewebion_playlist_invalid", { url: finalUrl.href, preview: body.slice(0,180) });
         const teleResp = new Response(request.method === "HEAD" ? null : playlist, {
           status: 200,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}` },
+          headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}`, "X-Cache-Status": "MISS" },
         });
-        if (ctx && ctx.waitUntil) {
-          try {
-            await teleCache.put(teleCacheKey, teleResp.clone());
-          } catch (e) {
-            console.error("teleCache.put failed:", e && e.message || e);
-          }
+        try {
+          await teleCache.put(teleCacheKey, teleResp.clone());
+        } catch (e) {
+          console.error("teleCache.put failed:", e && e.message || e);
         }
         return teleResp;
       } catch (error) {
         return manifestError("telewebion_proxy_fetch", { url: target.href, error: error instanceof Error ? error.message : String(error) });
       }
     }
+
     if (url.pathname === "/edem") return proxyEdemHls(request, url);
     if (url.pathname === "/segment") return proxySegment(request, url, ctx);
-    const [, slug, rendition] = url.pathname.split("/");
 
+    const [, slug, rendition] = url.pathname.split("/");
     if (!slug || !SLUG.test(slug)) {
       return new Response("usage: /<channel>/<rendition>, e.g. /tv1/1080p\n", { status: 400 });
     }
     const quality = RENDITION.test(rendition || "") ? rendition : "1080p";
     const isRadio = slug.startsWith("radio");
     const isRadioJavan = slug === "radiojavan";
-    // Radio Javan uses its dedicated HTTPS HLS relay; other IRIB radio stations
-    // use Telewebion's HTTPS radio manifests (never the legacy :1935 endpoints).
     const source = IRAN_RADIO_SOURCES[slug] || (isRadioJavan
       ? "https://radio.sr-api.ir/hls/stream.m3u8"
       : `${isRadio ? "https://cdnw.telewebion.com" : ORIGIN}/${slug}/live/playlist.m3u8`);
 
-    /*
-     * A player that can read the original is sent to it, and stops costing anything.
-     *
-     * Temporary rather than permanent, so nothing caches the decision: the day Telewebion
-     * changes its addresses, this Worker is the only thing that has to know. If a player
-     * follows the redirect but keeps asking here on every reload, the cost is this branch
-     * rather than a fetch and a parse, so the worst case is still cheaper than before.
-     */
     const userAgent = request.headers.get("user-agent") ?? "";
     if (READS_THE_ORIGINAL.test(userAgent) || isNativeMediaRequest(request)) {
       return Response.redirect(source, 302);
@@ -676,8 +618,12 @@ export default {
       `${url.origin}/${slug}/${quality}${proxyOrigin ? "?cors=1" : ""}`,
       { method: "GET" },
     );
-    const cached = await cache.match(cacheKey); // NAGHME_WORKER_CACHE_V1: also cache radio playlists
-    if (cached) return cached;
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const h = new Headers(cached.headers);
+      h.set("X-Cache-Status", "HIT");
+      return new Response(cached.body, { status: cached.status, headers: h });
+    }
 
     let upstream;
     let body;
@@ -699,7 +645,6 @@ export default {
       }
       body = (await upstream.text()).replace(/^\uFEFF/, "").trim();
 
-      // Resolve a master playlist to its media playlist before rewriting segments.
       if (body.includes("#EXT-X-STREAM-INF")) {
         const variants = [];
         const lines = body.split(/\r?\n/);
@@ -758,40 +703,32 @@ export default {
     const response = new Response(playlist, {
       headers: {
         "Content-Type": "application/vnd.apple.mpegurl",
-        "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}`, // NAGHME_SEGMENT_CACHE_ZONE_V4
-        "X-Cache-Status": "MISS",
+        "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}`,
         "Access-Control-Allow-Origin": "*",
+        "X-Cache-Status": "MISS",
       },
     });
-    ctx.waitUntil(cache.put(cacheKey, response.clone())); // NAGHME_WORKER_CACHE_V1: also cache radio
+    try {
+      await cache.put(cacheKey, response.clone());
+    } catch (e) {
+      console.error("cache.put failed:", e && e.message || e);
+    }
     return response;
   },
 };
 
 export function rewrite(body, finalUrl, proxyOrigin = null, preserveTargetDuration = false) {
-  /*
-   * Upstream lists two hours of segments and we publish two and a half minutes of them, so
-   * the hot path must stay cheap: count in a single pass, keep only the tail in a ring
-   * buffer, and resolve URLs for that tail alone. Building a URL object per line would cost
-   * roughly 8ms across 1800 entries, which is where the free plan's 10ms CPU ceiling is.
-   *
-   * That headroom is worth watching rather than trusting, because the upstream window has
-   * already doubled once: it was 1800 segments and 318KB when this was written and it is
-   * 3600 and 651KB today, so the single pass walks twice the lines it used to.
-   */
   const base = new URL(finalUrl);
   const baseDir = base.href.slice(0, base.href.lastIndexOf("/") + 1);
   const lines = body.split("\n");
-
   const keepMax = Math.max(3, Math.ceil(WINDOW_SECONDS / 2)) + 4;
   const infs = new Array(keepMax);
   const uris = new Array(keepMax);
   let count = 0, slot = 0, sequence = null, pendingInf = null, longest = 0;
-
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
-    if (line.charCodeAt(0) === 35) {              // '#'
+    if (line.charCodeAt(0) === 35) {
       if (line.startsWith("#EXTINF")) {
         pendingInf = line;
         const seconds = parseFloat(line.slice(8));
@@ -800,7 +737,7 @@ export function rewrite(body, finalUrl, proxyOrigin = null, preserveTargetDurati
         sequence = Number(line.slice(22));
       }
     } else if (pendingInf !== null) {
-      infs[slot] = pendingInf;                    // ring buffer, only the tail survives
+      infs[slot] = pendingInf;
       uris[slot] = line;
       slot = (slot + 1) % keepMax;
       count++;
@@ -824,7 +761,7 @@ export function rewrite(body, finalUrl, proxyOrigin = null, preserveTargetDurati
     const uri = uris[at];
     const absolute = uri.charCodeAt(0) === 104 && uri.startsWith("http") ? uri
       : uri.charCodeAt(0) === 47 ? base.origin + uri
-        : baseDir + uri;
+      : baseDir + uri;
     out.push(infs[at], proxyOrigin
       ? `${proxyOrigin}/segment?url=${encodeURIComponent(absolute)}`
       : absolute);
