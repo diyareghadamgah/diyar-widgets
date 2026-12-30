@@ -387,7 +387,7 @@ async function proxySegment(request, url, ctx) {
   }
   // NAGHME_WORKER_CACHE_API_V2: cache read (skip if Range header present)
   const cache = caches.default;
-  const cacheKey = new Request(target.href, { method: "GET" });
+  const cacheKey = new Request(url.href, { method: "GET" }); // NAGHME_SEGMENT_CACHE_ZONE_V4: use in-zone URL as key (Cache API only works for worker zone)
   if (!request.headers.get("range")) {
     const cachedSeg = await cache.match(cacheKey);
     if (cachedSeg) {
@@ -587,7 +587,11 @@ export default {
       const teleCache = caches.default;
       const teleCacheKey = new Request(url.href, { method: "GET" });
       const teleCached = await teleCache.match(teleCacheKey);
-      if (teleCached) return teleCached;
+      if (teleCached) {
+        const h = new Headers(teleCached.headers);
+        h.set("X-Cache-Status", "HIT"); // NAGHME_SEGMENT_CACHE_ZONE_V4
+        return new Response(teleCached.body, { status: teleCached.status, headers: h });
+      }
       let target;
       try { target = new URL(url.searchParams.get("url") || ""); }
       catch { return new Response("invalid Telewebion URL\n", { status: 400, headers: CORS_HEADERS }); }
@@ -754,7 +758,8 @@ export default {
     const response = new Response(playlist, {
       headers: {
         "Content-Type": "application/vnd.apple.mpegurl",
-        "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}` /* NAGHME_WORKER_PLAYLIST_TTL: also 8s for radio */,
+        "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}`, // NAGHME_SEGMENT_CACHE_ZONE_V4
+        "X-Cache-Status": "MISS",
         "Access-Control-Allow-Origin": "*",
       },
     });
