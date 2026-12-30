@@ -390,7 +390,12 @@ async function proxySegment(request, url, ctx) {
   const cacheKey = new Request(target.href, { method: "GET" });
   if (!request.headers.get("range")) {
     const cachedSeg = await cache.match(cacheKey);
-    if (cachedSeg) return cachedSeg;
+    if (cachedSeg) {
+      const h = new Headers(cachedSeg.headers);
+      h.set("X-Cache-Status", "HIT"); // NAGHME_WORKER_CACHE_AWAIT_V3
+      h.set("Access-Control-Allow-Origin", "*");
+      return new Response(cachedSeg.body, { status: cachedSeg.status, headers: h });
+    }
   }
   const range = request.headers.get("range");
   let upstream;
@@ -414,8 +419,15 @@ async function proxySegment(request, url, ctx) {
     if (value) headers.set(name, value);
   }
   headers.set("Cache-Control", "public, max-age=300");
+  headers.set("X-Cache-Status", "MISS"); // NAGHME_WORKER_CACHE_AWAIT_V3
   const response = new Response(upstream.body, { status: upstream.status, headers });
-  if (!request.headers.get("range") && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  if (!request.headers.get("range")) {
+    try {
+      await cache.put(cacheKey, response.clone());
+    } catch (e) {
+      console.error("cache.put failed:", e && e.message || e);
+    }
+  }
   return response;
 }
 
@@ -613,7 +625,13 @@ export default {
           status: 200,
           headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}` },
         });
-        if (ctx && ctx.waitUntil) ctx.waitUntil(teleCache.put(teleCacheKey, teleResp.clone()));
+        if (ctx && ctx.waitUntil) {
+          try {
+            await teleCache.put(teleCacheKey, teleResp.clone());
+          } catch (e) {
+            console.error("teleCache.put failed:", e && e.message || e);
+          }
+        }
         return teleResp;
       } catch (error) {
         return manifestError("telewebion_proxy_fetch", { url: target.href, error: error instanceof Error ? error.message : String(error) });
