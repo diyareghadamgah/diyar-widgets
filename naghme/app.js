@@ -985,7 +985,7 @@ function iptvCountryLabels(c){
  if(!raw.length){const m=String(c.id||'').match(/\.([a-z]{2})(?:@|$)/i);if(m)raw.push(m[1])}
  return [...new Set(raw.map(v=>{const code=v.toUpperCase();if(/^[A-Z]{2}$/.test(code))return iptvCountryLabel(code);return v}).filter(Boolean))];
 }
-function iptvCountryEntries(){const counts=new Map();(IPTV.iranMode?IPTV.iranChannels:IPTV.channels).forEach(c=>iptvCountryLabels(c).forEach(name=>counts.set(name,(counts.get(name)||0)+1)));return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fa'))}
+function iptvCountryEntries(){const counts=new Map();(IPTV.iranMode?IPTV.iranChannels:IPTV.channels).forEach(c=>iptvCountryLabels(c).forEach(name=>counts.set(name,(counts.get(name)||0)+1)));return [...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0],'fa'))}
 function iptvCountryCatalog(){
  return IPTV_COUNTRY_CODES.map(code=>({code,name:iptvCountryLabel(code)})).filter(x=>x.name&&x.name!==x.code);
 }
