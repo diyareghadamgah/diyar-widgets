@@ -502,7 +502,7 @@ function fileInput(inputId,which,previewId){
     const f=e.target.files&&e.target.files[0];
     if(!f){e.target.value='';return;}
     const fail=m=>{e.target.value='';(window.__say?window.__say(m,'err',10000):alert(m));};
-    if(f.size>20*1024*1024){fail('حجم تصویر بیش از ۲۰ مگابایت است.');return;}
+    if(f.size>80*1024*1024){fail('حجم تصویر بیش از ۸۰ مگابایت است.');return;}
     if(blobUrls[which]){try{URL.revokeObjectURL(blobUrls[which]);}catch(_){}blobUrls[which]=null;}
 
     let chosenBlob=f;
@@ -512,6 +512,20 @@ function fileInput(inputId,which,previewId){
       completed=true;
       try{
         if(!img.naturalWidth||!img.naturalHeight)throw new Error('Image has no dimensions');
+        const max=which==='logo'?1024:2400;
+        const k=max/Math.max(img.naturalWidth,img.naturalHeight);
+        if(k<1){
+          const small=document.createElement('canvas');
+          small.width=Math.max(1,Math.round(img.naturalWidth*k));small.height=Math.max(1,Math.round(img.naturalHeight*k));
+          const sx=small.getContext('2d');
+          if(which!=='logo'){sx.fillStyle='#fff';sx.fillRect(0,0,small.width,small.height);}
+          sx.drawImage(img,0,0,small.width,small.height);
+          const blob=await new Promise(r=>small.toBlob(r,which==='logo'?'image/png':'image/jpeg',0.92));
+          if(!blob)throw new Error('resize failed');
+          if(url.startsWith('blob:'))URL.revokeObjectURL(url);
+          url=URL.createObjectURL(blob);chosenBlob=blob;
+          img=new Image();img.src=url;await img.decode();
+        }
         if(which==='logo'){
           logo=img;
           const status=document.getElementById('logoStatus');
@@ -546,7 +560,8 @@ function fileInput(inputId,which,previewId){
 
     // ابتدا Data URL: در برخی نسخه‌های Android WebView، blob: URL از فایل‌گزین درست خوانده نمی‌شود.
     let dataUrl=null;
-    try{
+    if(f.size>8*1024*1024){loadUrl(URL.createObjectURL(f),f,()=>convertFallback());}
+    else try{
       dataUrl=await new Promise((resolve,reject)=>{
         const reader=new FileReader();
         reader.onload=()=>resolve(reader.result);
