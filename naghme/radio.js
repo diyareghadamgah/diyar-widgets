@@ -179,7 +179,7 @@ if(!original){status('نشانی پخش این ایستگاه موجود نیس�
   }else{
    let url=original;if(/telewebion\.(ir|net|com)/i.test(url))url=buildProxyUrl(url);else if(location.protocol==='https:'&&url.startsWith('http:'))url=buildProxyUrl(url);
    a.pause();if(window.__naghmeRadioHls){try{window.__naghmeRadioHls.destroy()}catch{}window.__naghmeRadioHls=null}
-   if(isHls&&!a.canPlayType('application/vnd.apple.mpegurl')){
+   if(s.irib===true||(isHls&&!a.canPlayType('application/vnd.apple.mpegurl'))){
     const Hls=await loadRadioHls();if(token!==state.playToken)return;
     if(!Hls.isSupported())throw Error('این دستگاه پخش HLS را پشتیبانی نمی‌کند');
     const h=new Hls({
