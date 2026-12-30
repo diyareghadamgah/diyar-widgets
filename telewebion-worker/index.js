@@ -363,7 +363,7 @@ async function proxyEdemHls(request, url) {
   return new Response(rewritten, { status: upstream.status, headers });
 }
 
-async function proxySegment(request, url) {
+async function proxySegment(request, url, ctx) {
   let target;
   try {
     target = new URL(url.searchParams.get("url"));
@@ -385,6 +385,13 @@ async function proxySegment(request, url) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("method not allowed\n", { status: 405 });
   }
+  // NAGHME_WORKER_CACHE_API_V2: cache read (skip if Range header present)
+  const cache = caches.default;
+  const cacheKey = new Request(target.href, { method: "GET" });
+  if (!request.headers.get("range")) {
+    const cachedSeg = await cache.match(cacheKey);
+    if (cachedSeg) return cachedSeg;
+  }
   const range = request.headers.get("range");
   let upstream;
   try {
@@ -396,22 +403,20 @@ async function proxySegment(request, url) {
     };
     upstream = IRANSEDA_HOST.test(target.hostname)
       ? await iranSedaTcpFetch(target, segmentHeaders)
-      : await fetch(target, {
-          headers: segmentHeaders,
-          redirect: "follow",
-          // NAGHME_WORKER_CACHE_V1: cache immutable segments (URLs contain timestamps)
-          cf: { cacheTtl: 300, cacheEverything: true }
-        });
+      : await fetch(target, { headers: segmentHeaders, redirect: "follow" });
   } catch (error) {
     console.error("Telewebion segment fetch failed", error);
     return new Response("segment unreachable\n", { status: 502 });
   }
   const headers = new Headers(CORS_HEADERS);
-  for (const name of ["content-type", "content-length", "accept-ranges", "content-range", "cache-control"]) {
+  for (const name of ["content-type", "content-length", "accept-ranges", "content-range"]) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);
   }
-  return new Response(upstream.body, { status: upstream.status, headers });
+  headers.set("Cache-Control", "public, max-age=300");
+  const response = new Response(upstream.body, { status: upstream.status, headers });
+  if (!request.headers.get("range") && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
 }
 
 export default {
@@ -566,6 +571,11 @@ export default {
     if (url.pathname === "/telewebion") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
       if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed\n", { status: 405, headers: CORS_HEADERS });
+      // NAGHME_WORKER_CACHE_API_V1: cache Telewebion playlist via Cache API
+      const teleCache = caches.default;
+      const teleCacheKey = new Request(url.href, { method: "GET" });
+      const teleCached = await teleCache.match(teleCacheKey);
+      if (teleCached) return teleCached;
       let target;
       try { target = new URL(url.searchParams.get("url") || ""); }
       catch { return new Response("invalid Telewebion URL\n", { status: 400, headers: CORS_HEADERS }); }
@@ -599,16 +609,18 @@ export default {
         }
         const playlist = rewrite(body, finalUrl.href, url.origin, false);
         if (!playlist) return manifestError("telewebion_playlist_invalid", { url: finalUrl.href, preview: body.slice(0,180) });
-        return new Response(request.method === "HEAD" ? null : playlist, {
+        const teleResp = new Response(request.method === "HEAD" ? null : playlist, {
           status: 200,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-store" },
+          headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": `public, max-age=${EDGE_CACHE_SECONDS}` },
         });
+        if (ctx && ctx.waitUntil) ctx.waitUntil(teleCache.put(teleCacheKey, teleResp.clone()));
+        return teleResp;
       } catch (error) {
         return manifestError("telewebion_proxy_fetch", { url: target.href, error: error instanceof Error ? error.message : String(error) });
       }
     }
     if (url.pathname === "/edem") return proxyEdemHls(request, url);
-    if (url.pathname === "/segment") return proxySegment(request, url);
+    if (url.pathname === "/segment") return proxySegment(request, url, ctx);
     const [, slug, rendition] = url.pathname.split("/");
 
     if (!slug || !SLUG.test(slug)) {
